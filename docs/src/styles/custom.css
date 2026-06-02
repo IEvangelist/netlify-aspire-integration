@@ -50,6 +50,7 @@
   --sl-color-bg-nav: oklch(0.155 0.025 280 / 0.85);
   --sl-color-bg-sidebar: oklch(0.16 0.025 280 / 0.85);
   --sl-color-bg-inline-code: oklch(0.28 0.04 290 / 0.6);
+  --inline-code-color: rgb(var(--gold-rgb));
 
   /* Text */
   --sl-color-white: oklch(0.985 0.005 280);
@@ -88,6 +89,7 @@
   --sl-color-bg-nav: oklch(0.99 0.005 280 / 0.9);
   --sl-color-bg-sidebar: oklch(0.985 0.005 280 / 0.85);
   --sl-color-bg-inline-code: oklch(0.92 0.02 280);
+  --inline-code-color: rgb(112 82 0);
 
   --sl-color-white: oklch(0.18 0.025 280);
   --sl-color-text: oklch(0.22 0.025 280);
@@ -931,7 +933,7 @@ site-search kbd {
   border-radius: 0.4rem;
   padding: 0.1rem 0.4rem;
   font-size: 0.86em;
-  color: rgb(var(--gold-rgb));
+  color: var(--inline-code-color);
 }
 
 /* ------------------------------------------------------------------ */
