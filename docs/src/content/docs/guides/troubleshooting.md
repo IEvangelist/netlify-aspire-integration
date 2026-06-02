@@ -38,7 +38,7 @@ falls back to `Site` resolution.
 Make sure your build step (`npm run build`) ran *before* `aspire deploy` — the
 `AllFrameworks.AppHost` workflow shows the typical pattern in CI.
 
-## TypeScript AppHost: `publishAsNetlifySite` is missing from `.modules/aspire.ts`
+## TypeScript AppHost: `publishAsNetlifySite` is missing from `.aspire/modules/aspire.mjs`
 
 The integration must be referenced in `aspire.config.json` and the TypeScript
 project must be restored. Run:
@@ -48,7 +48,7 @@ aspire restore
 ```
 
 If exports still don't appear, make sure the version pinned in your
-`aspire.config.json` is at least 13.2.x (the first release with ATS support).
+`aspire.config.json` is at least 13.4.x.
 
 ## Aspire dashboard shows the deploy step as orange but no error
 

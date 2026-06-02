@@ -27,7 +27,7 @@ builder.AddJavaScriptApp("astro", "../astro")
 builder
   .addJavaScriptApp("astro", "../astro")
   .withHttpEndpoint({ targetPort: 4321, env: "PORT" })
-  .publishAsNetlifySite({ dir: "dist", noBuild: true }, authToken);
+  .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
 ```
 
   </TabItem>

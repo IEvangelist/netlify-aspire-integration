@@ -50,7 +50,7 @@ deploys the directory you point it at.
 - 🪄 **Pipeline-aware.** Hooks into Aspire's deploy pipeline, so `aspire deploy`
   is the one command. No bespoke shell scripts, no hand-rolled GitHub Actions.
 - 🟦 **Multi-language.** Annotated with the
-  [Aspire Type System](https://aspire.dev/architecture/multi-language-architecture/)
+  [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/)
   so a TypeScript AppHost gets fully-typed `publishAsNetlifySite(...)`.
 - 🔐 **Secret-safe auth.** Tokens flow through `IResourceBuilder<ParameterResource>`;
   Site IDs and tokens are redacted from logs.

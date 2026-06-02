@@ -8,7 +8,7 @@ a starting point that fits how you want to learn.
 | Sample | What it is | Best for |
 | --- | --- | --- |
 | [`Quickstart.AppHost`](Quickstart.AppHost/) | Minimal C# AppHost that publishes a single Astro site using the directory-only `PublishAsNetlifySite("dist", authToken)` overload. | First-time users who want the smallest possible "deploy a site to Netlify" demo in C#. |
-| [`Quickstart.AppHost.TypeScript`](Quickstart.AppHost.TypeScript/) | The same single-Astro deploy authored as a TypeScript AppHost via the [Aspire Type System](https://aspire.dev/architecture/multi-language-architecture/). | Showing the multi-language surface and validating ATS exports. |
+| [`Quickstart.AppHost.TypeScript`](Quickstart.AppHost.TypeScript/) | The same single-Astro deploy authored as a TypeScript AppHost via the [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/). | Showing the multi-language surface and validating ATS exports. |
 | [`AllFrameworks.AppHost`](AllFrameworks.AppHost/) | Six-site demo that publishes Angular, Astro, Next.js, React, Svelte, and Vue sites in a single AppHost. | Showcasing the integration end-to-end and validating multi-site deploys. |
 
 ## Framework demos
@@ -32,7 +32,7 @@ Each folder contains its own `README.md` with framework-specific run/build steps
 aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
 
 # Single-site quickstart (TypeScript)
-aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.ts
+aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
 
 # Six-site demo
 aspire run --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj

@@ -18,7 +18,7 @@ writes a fully static bundle to `out/`.
 builder.AddJavaScriptApp("next", "../next")
     .WithHttpEndpoint(targetPort: 3000, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions
+        deployOptions: new NetlifyDeployOptions
         {
             Dir = "out",
             NoBuild = true,
@@ -40,7 +40,7 @@ builder
       noBuild: true,
       site: "<your-site-id>",
     },
-    authToken,
+    { authToken },
   );
 ```
 

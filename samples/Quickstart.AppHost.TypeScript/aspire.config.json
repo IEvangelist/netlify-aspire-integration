@@ -1,5 +1,10 @@
 {
   "appHost": {
-    "path": "./apphost.ts"
+    "path": "./apphost.mts",
+    "language": "typescript/nodejs"
+  },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "13.4.0",
+    "IEvangelist.Aspire.Hosting.Netlify": "../../src/IEvangelist.Aspire.Hosting.Netlify/IEvangelist.Aspire.Hosting.Netlify.csproj"
   }
 }

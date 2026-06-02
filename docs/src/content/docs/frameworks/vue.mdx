@@ -17,7 +17,7 @@ is a Vite + Vue 3 SPA. `npm run build` writes a static bundle to `dist/`.
 builder.AddJavaScriptApp("vue", "../vue")
     .WithHttpEndpoint(targetPort: 5174, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions
+        deployOptions: new NetlifyDeployOptions
         {
             Dir = "dist",
             NoBuild = true,
@@ -39,7 +39,7 @@ builder
       noBuild: true,
       site: "<your-site-id>",
     },
-    authToken,
+    { authToken },
   );
 ```
 

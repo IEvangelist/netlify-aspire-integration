@@ -4,9 +4,13 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit"
+    "build": "tsc --project tsconfig.apphost.json --noEmit"
+  },
+  "dependencies": {
+    "vscode-jsonrpc": "^8.2.1"
   },
   "devDependencies": {
+    "@types/node": "^25.9.1",
     "typescript": "^5.7.0"
   }
 }

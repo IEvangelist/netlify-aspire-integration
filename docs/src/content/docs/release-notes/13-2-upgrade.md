@@ -11,7 +11,7 @@ release in the 13.x line).
 - All Aspire packages are pinned to **13.2.4** in
   [`Directory.Packages.props`](https://github.com/IEvangelist/netlify-aspire-integration/blob/main/Directory.Packages.props).
 - The library and AppHosts use the new
-  [Aspire Type System](https://aspire.dev/architecture/multi-language-architecture/)
+  [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/)
   attributes so a TypeScript AppHost gets a generated `publishAsNetlifySite(...)`
   surface. See [Multi-language](/netlify-aspire-integration/guides/multi-language/).
 - A directory-only `PublishAsNetlifySite("dist", authToken)` overload is now
@@ -57,6 +57,6 @@ If you want to take advantage of the directory-only overload:
 ## See also
 
 - [What's new in Aspire 13.2](https://aspire.dev/whats-new/aspire-13-2/)
-- [Aspire Type System](https://aspire.dev/architecture/multi-language-architecture/)
+- [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/)
 - [Configuration](/netlify-aspire-integration/guides/configuration/)
 - [Authentication](/netlify-aspire-integration/guides/auth/)

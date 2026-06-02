@@ -6,12 +6,12 @@ description: Install Aspire.Hosting.Netlify and its prerequisites.
 `Aspire.Hosting.Netlify` is published to NuGet.org as
 **`IEvangelist.Aspire.Hosting.Netlify`** (the `Aspire.*` prefix is reserved by
 Microsoft) and targets `net10.0` with a
-floating dependency on `Aspire.Hosting` 13.2.x.
+floating dependency on `Aspire.Hosting` 13.4.x.
 
 ## Prerequisites
 
 - **.NET 10 SDK** — confirm with `dotnet --info`. The integration ships with the
-  `Aspire.AppHost.Sdk` 13.2.4 SDK and requires .NET 10.
+  `Aspire.AppHost.Sdk` 13.4.0 SDK and requires .NET 10.
 - **Aspire CLI** — install via `winget install Microsoft.Aspire` (Windows),
   `brew install aspire` (macOS), or follow the
   [`install.sh` script](https://aspire.dev/install.sh) on Linux. Confirm with
@@ -45,8 +45,8 @@ aspire add Aspire.Hosting.JavaScript
 ```
 
 For a TypeScript AppHost, choose `TypeScript` when `aspire init` prompts.
-`aspire add` regenerates the `.modules/` surface so the integration's exports
-become available to your `apphost.ts`.
+`aspire add` regenerates the `.aspire/modules/` surface so the integration's
+exports become available to your `apphost.mts`.
 
 ## Verify
 
@@ -71,4 +71,3 @@ builder.Build().Run();
 
 - [Quickstart](/netlify-aspire-integration/guides/quickstart/) — C# and TypeScript walkthrough with tabs.
 - [Configuration](/netlify-aspire-integration/guides/configuration/) — every option on `NetlifyDeployOptions`.
-

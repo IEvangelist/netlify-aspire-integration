@@ -18,7 +18,7 @@ is a Vite + Svelte + TypeScript SPA. `npm run build` writes a static bundle to
 builder.AddJavaScriptApp("svelte", "../svelte")
     .WithHttpEndpoint(targetPort: 5175, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions
+        deployOptions: new NetlifyDeployOptions
         {
             Dir = "dist",
             NoBuild = true,
@@ -40,7 +40,7 @@ builder
       noBuild: true,
       site: "<your-site-id>",
     },
-    authToken,
+    { authToken },
   );
 ```
 

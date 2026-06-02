@@ -74,16 +74,17 @@ builder.Build().Run();
   </TabItem>
   <TabItem label="TypeScript">
 ```ts
-import { Aspire } from "./.modules/aspire";
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
 
-const builder = Aspire.createBuilder();
+const builder = await createBuilder();
 
-builder.pipeline.addNetlifyDeployPipeline();
+await builder.pipeline().addNetlifyDeployPipeline();
 
-builder.addJavaScriptApp("astro", "../astro")
+const astro = await builder.addJavaScriptApp("astro", "../astro");
+await astro
   .publishAsNetlifySite({ dir: "dist", noBuild: true });
 
-builder.build().run();
+await builder.build().run();
 ```
   </TabItem>
 </Tabs>
@@ -198,4 +199,3 @@ $ aspire add IEvangelist.Aspire.Hosting.Netlify
 </TerminalBlock>
 
 <p class="install-note">Use this exact package id — the <code>Aspire.*</code> prefix is reserved on NuGet.org. <a href="/netlify-aspire-integration/guides/install/">Full install guide →</a></p>
-

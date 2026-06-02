@@ -9,5 +9,5 @@ Versions are derived from git tags via [MinVer](/netlify-aspire-integration/guid
 
 ## Latest
 
-See the [13.2 upgrade notes](/netlify-aspire-integration/release-notes/13-2-upgrade/) for a summary of the
+See the [13.4 upgrade notes](/netlify-aspire-integration/release-notes/13-4-upgrade/) for a summary of the
 most recent behaviour and surface-area changes.

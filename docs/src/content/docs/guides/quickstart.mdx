@@ -33,11 +33,11 @@ aspire add IEvangelist.Aspire.Hosting.Netlify
 aspire add Aspire.Hosting.JavaScript
 ```
 
-`aspire init` drops `apphost.ts`, `aspire.config.json`, `package.json`,
-`tsconfig.json`, and a `.modules/` folder for generated TypeScript surface
-bindings (the CLI will prompt you to choose TypeScript). `aspire add`
-registers each integration in `aspire.config.json` and regenerates
-`.modules/`.
+`aspire init` drops `apphost.mts`, `aspire.config.json`, `package.json`,
+`tsconfig.apphost.json`, and a `.aspire/modules/` folder for generated
+TypeScript surface bindings (the CLI will prompt you to choose TypeScript).
+`aspire add` registers each integration in `aspire.config.json` and regenerates
+`.aspire/modules/`.
 
   </TabItem>
 </Tabs>
@@ -77,26 +77,25 @@ The single-argument overload of `PublishAsNetlifySite` is shorthand for
   <TabItem label="TypeScript">
 
 ```ts
-// apphost.ts
-import { Aspire } from "./.modules/aspire";
+// apphost.mts
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
 
-const builder = Aspire.createBuilder();
+const builder = await createBuilder();
 
-const authToken = builder.addParameterFromConfiguration(
+const authToken = await builder.addParameterFromConfiguration(
   "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
 
-builder.pipeline.addNetlifyDeployPipeline();
+await builder.pipeline().addNetlifyDeployPipeline();
 
-builder.addJavaScriptApp("astro", "../astro")
-  .publishAsNetlifySite({ dir: "dist", noBuild: true }, authToken);
+const astro = await builder.addJavaScriptApp("astro", "../astro");
+await astro
+  .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
 
-builder.build().run();
+await builder.build().run();
 ```
 
-Aspire 13.2 introduced the
-[Aspire Type System](https://aspire.dev/architecture/multi-language-architecture/),
-which projects this integration's `[AspireExport]`-annotated surface into
-TypeScript through `.modules/aspire.ts`. The `publishAsNetlifySite`,
+Aspire 13.4 projects this integration's `[AspireExport]`-annotated surface into
+TypeScript through `.aspire/modules/aspire.mjs`. The `publishAsNetlifySite`,
 `addNetlifyDeployPipeline`, `withNpmCommand`, and `withNpmRunCommand`
 functions are generated automatically.
 
@@ -147,7 +146,7 @@ aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
 [`samples/Quickstart.AppHost.TypeScript`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost.TypeScript)
 
 ```sh
-aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.ts
+aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
 ```
 
   </TabItem>

@@ -12,7 +12,7 @@ builder.Pipeline.AddNetlifyDeployPipeline();
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "dist",
             NoBuild = true,
@@ -24,7 +24,7 @@ builder.AddJavaScriptApp("astro", "../astro")
 builder.AddJavaScriptApp("react", "../react")
     .WithHttpEndpoint(targetPort: 5173, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "dist",
             NoBuild = true,
@@ -36,7 +36,7 @@ builder.AddJavaScriptApp("react", "../react")
 builder.AddJavaScriptApp("vue", "../vue")
     .WithHttpEndpoint(targetPort: 5174, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "dist",
             NoBuild = true,
@@ -48,7 +48,7 @@ builder.AddJavaScriptApp("vue", "../vue")
 builder.AddJavaScriptApp("angular", "../angular", "start")
     .WithHttpEndpoint(targetPort: 4200, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "dist/angular/browser",
             NoBuild = true,
@@ -60,7 +60,7 @@ builder.AddJavaScriptApp("angular", "../angular", "start")
 builder.AddJavaScriptApp("svelte", "../svelte")
     .WithHttpEndpoint(targetPort: 5175, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "dist",
             NoBuild = true,
@@ -72,7 +72,7 @@ builder.AddJavaScriptApp("svelte", "../svelte")
 builder.AddJavaScriptApp("next", "../next")
     .WithHttpEndpoint(targetPort: 3000, env: "PORT")
     .PublishAsNetlifySite(
-        options: new NetlifyDeployOptions()
+        deployOptions: new NetlifyDeployOptions()
         {
             Dir = "out",
             NoBuild = true,

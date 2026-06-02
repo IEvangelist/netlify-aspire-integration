@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);ASPIREPUBLISHERS001;ASPIREPIPELINES001;ASPIREPIPELINES002;ASPIREINTERACTION001;ASPIRECOMPUTE001;ASPIREATS001</NoWarn>
+    <EnableAspireIntegrationAnalyzers>true</EnableAspireIntegrationAnalyzers>
     
     <!-- MinVer Versioning -->
     <MinVerTagPrefix>v</MinVerTagPrefix>

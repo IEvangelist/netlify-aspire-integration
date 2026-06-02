@@ -19,7 +19,7 @@ public static partial class JavaScriptHostingExtensions
     ///     .WithNpmCommand("run build:production");  // npm run build:production
     /// </code>
     /// </remarks>
-    [AspireExport(MethodName = "withNpmCommand", Description = "Runs an npm command before the app starts.")]
+    [AspireExport(MethodName = "withNpmCommand")]
     public static IResourceBuilder<JavaScriptAppResource> WithNpmCommand(
         this IResourceBuilder<JavaScriptAppResource> builder,
         string args)
@@ -82,7 +82,7 @@ public static partial class JavaScriptHostingExtensions
     /// <param name="builder">The JavaScript app resource builder.</param>
     /// <param name="scriptName">The npm script name to run (e.g., "build", "test", "lint").</param>
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
-    [AspireExport(MethodName = "withNpmRunCommand", Description = "Runs an npm script (e.g., 'build') before the app starts.")]
+    [AspireExport(MethodName = "withNpmRunCommand")]
     public static IResourceBuilder<JavaScriptAppResource> WithNpmRunCommand(
         this IResourceBuilder<JavaScriptAppResource> builder,
         string scriptName)
@@ -140,18 +140,18 @@ public static partial class JavaScriptHostingExtensions
     /// When that pipeline is added and this method is applied, the app is deployed with the provided options.
     /// </summary>
     /// <param name="builder">The JavaScript app resource builder.</param>
-    /// <param name="options">The Netlify deployment options.</param>
+    /// <param name="deployOptions">The Netlify deployment options.</param>
     /// <param name="authToken">An optional parameter resource containing the Netlify authentication token.</param>
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
     /// <exception cref="InvalidOperationException">Thrown if the Netlify CLI is not installed or not found in PATH.</exception>
-    [AspireExport(MethodName = "publishAsNetlifySite", Description = "Configures the JavaScript app to deploy to Netlify with the supplied options.")]
+    [AspireExport(MethodName = "publishAsNetlifySite")]
     public static IResourceBuilder<JavaScriptAppResource> PublishAsNetlifySite(
         this IResourceBuilder<JavaScriptAppResource> builder,
-        NetlifyDeployOptions options,
+        NetlifyDeployOptions deployOptions,
         IResourceBuilder<ParameterResource>? authToken = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(deployOptions);
 
         if (builder.ApplicationBuilder.ExecutionContext.IsPublishMode)
         {
@@ -160,7 +160,7 @@ public static partial class JavaScriptHostingExtensions
             var deployment = new NetlifyDeploymentResource(
                 deployerName,
                 builder.Resource,
-                options,
+                deployOptions,
                 authToken);
 
             _ = builder.ApplicationBuilder.AddResource(deployment)

@@ -5,6 +5,8 @@ namespace Aspire.Hosting;
 
 internal static class PipelineStepContextExtensions
 {
+    [AspireExportIgnore(
+        Reason = "Internal pipeline helper; TypeScript AppHosts use the exported deployment pipeline surface.")]
     public static IEnumerable<NetlifyDeploymentResource> GetNetlifyDeploymentResources(
         this PipelineStepContext context)
     {

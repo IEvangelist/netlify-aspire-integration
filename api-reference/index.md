@@ -31,7 +31,7 @@ builder.AddJavaScriptApp("astro", "../astro")
 builder.AddJavaScriptApp("react", "../react")
        .WithHttpEndpoint(targetPort: 5173, env: "PORT")
        .PublishAsNetlifySite(
-           options: new NetlifyDeployOptions
+           deployOptions: new NetlifyDeployOptions
            {
                Dir = "dist",
                Site = "<site-id>",
@@ -46,12 +46,13 @@ builder.Pipeline.AddNetlifyDeployPipeline();
 ## TypeScript bindings
 
 This integration is annotated with `[AspireExport]` / `[AspireDto]`, so
-TypeScript AppHosts get matching bindings under `.modules/aspire.ts`:
+TypeScript AppHosts get matching bindings under `.aspire/modules/aspire.mjs`:
 
 | C# member | TypeScript binding |
 | --- | --- |
-| `PublishAsNetlifySite(string dir, ...)` | `publishAsNetlifySite({ dir, noBuild: true }, authToken?)` |
-| `AddNetlifyDeployPipeline()` | `pipeline.addNetlifyDeployPipeline()` |
+| `PublishAsNetlifySite(NetlifyDeployOptions, ...)` | `publishAsNetlifySite({ dir, noBuild: true }, { authToken })` |
+| `PublishAsNetlifySite(string dir, ...)` | C# only convenience overload |
+| `AddNetlifyDeployPipeline()` | `pipeline().addNetlifyDeployPipeline()` |
 | `WithNpmCommand(...)` | `withNpmCommand(...)` |
 | `WithNpmRunCommand(...)` | `withNpmRunCommand(...)` |
 
@@ -65,4 +66,3 @@ jump straight to:
 - [`Aspire.Hosting`](xref:Aspire.Hosting) — extension methods, options, and core types.
 - [`Aspire.Hosting.ApplicationModel`](xref:Aspire.Hosting.ApplicationModel) —
   resources and annotations attached by the integration.
-

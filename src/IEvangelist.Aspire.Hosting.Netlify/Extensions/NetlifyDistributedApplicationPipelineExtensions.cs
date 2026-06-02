@@ -12,7 +12,7 @@ public static class NetlifyDistributedApplicationPipelineExtensions
     /// </summary>
     /// <param name="pipeline">The distributed application pipeline.</param>
     /// <returns>The updated distributed application pipeline.</returns>
-    [AspireExport(MethodName = "addNetlifyDeployPipeline", Description = "Registers the Netlify deployment pipeline steps (CLI check, install, authenticate, deploy).")]
+    [AspireExport(MethodName = "addNetlifyDeployPipeline")]
     public static IDistributedApplicationPipeline AddNetlifyDeployPipeline(
         this IDistributedApplicationPipeline pipeline)
     {
