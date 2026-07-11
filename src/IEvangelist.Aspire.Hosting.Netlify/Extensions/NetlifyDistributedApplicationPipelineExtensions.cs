@@ -18,32 +18,38 @@ public static class NetlifyDistributedApplicationPipelineExtensions
     {
         pipeline.AddStep(
             name: NetlifyDeployStepNames.CheckNetlifyCli,
-            action: NetlifyDeploymentPipelineSteps.CheckForNetlifyCliAsync);
+            action: NetlifyDeploymentPipelineSteps.CheckForNetlifyCliAsync,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         pipeline.AddStep(
             name: NetlifyDeployStepNames.InstallNetlifyCli,
             action: NetlifyDeploymentPipelineSteps.InstallNetlifyCliAsync,
-            dependsOn: NetlifyDeployStepNames.CheckNetlifyCli);
+            dependsOn: NetlifyDeployStepNames.CheckNetlifyCli,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         pipeline.AddStep(
             name: NetlifyDeployStepNames.AuthenticateNetlifyCli,
             action: NetlifyDeploymentPipelineSteps.AuthenticateWithNetlifyAsync,
-            dependsOn: NetlifyDeployStepNames.InstallNetlifyCli);
+            dependsOn: NetlifyDeployStepNames.InstallNetlifyCli,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         pipeline.AddStep(
             name: NetlifyDeployStepNames.RunNpmCommands,
             action: NetlifyDeploymentPipelineSteps.RunNpmCommandsAsync,
-            dependsOn: NetlifyDeployStepNames.AuthenticateNetlifyCli);
+            dependsOn: NetlifyDeployStepNames.AuthenticateNetlifyCli,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         pipeline.AddStep(
             name: NetlifyDeployStepNames.ResolveNetlifySiteId,
             action: NetlifyDeploymentPipelineSteps.ResolveNetlifySiteIdAsync,
-            dependsOn: NetlifyDeployStepNames.RunNpmCommands);
+            dependsOn: NetlifyDeployStepNames.RunNpmCommands,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         pipeline.AddStep(
             name: NetlifyDeployStepNames.DeployToNetlify,
             action: NetlifyDeploymentPipelineSteps.DeployToNetlifyAsync,
-            dependsOn: NetlifyDeployStepNames.ResolveNetlifySiteId);
+            dependsOn: NetlifyDeployStepNames.ResolveNetlifySiteId,
+            requiredBy: WellKnownPipelineSteps.Deploy);
 
         return pipeline;
     }
