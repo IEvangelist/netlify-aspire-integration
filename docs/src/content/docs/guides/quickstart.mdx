@@ -44,8 +44,9 @@ TypeScript surface bindings (the CLI will prompt you to choose TypeScript).
 
 ## 2. Wire up your frontend
 
-Drop your built static frontend (e.g. an Astro `dist/` folder) next to the
-AppHost, then point at it:
+Point the AppHost at your frontend folder. Add `WithNpmRunCommand("build")`
+so the deploy pipeline builds the site (producing the `dist/` output) before
+uploading it to Netlify:
 
 <Tabs syncKey="lang">
   <TabItem label="C#">
@@ -63,13 +64,16 @@ var authToken = builder.AddParameterFromConfiguration(
 builder.Pipeline.AddNetlifyDeployPipeline();
 
 builder.AddJavaScriptApp("astro", "../astro")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist", authToken);
 
 builder.Build().Run();
 ```
 
 The single-argument overload of `PublishAsNetlifySite` is shorthand for
-`new NetlifyDeployOptions { Dir = "dist", NoBuild = true }`. Use the full
+`new NetlifyDeployOptions { Dir = "dist", NoBuild = true }`. Because it sets
+`NoBuild = true`, the `dist/` folder must already exist at deploy time —
+`WithNpmRunCommand("build")` ensures the pipeline builds it first. Use the full
 `NetlifyDeployOptions` form when you need a `Site`, `Message`, or
 `Production` flag.
 
@@ -89,6 +93,7 @@ await builder.pipeline().addNetlifyDeployPipeline();
 
 const astro = await builder.addJavaScriptApp("astro", "../astro");
 await astro
+  .withNpmRunCommand("build")
   .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
 
 await builder.build().run();
@@ -121,8 +126,9 @@ The pipeline:
 
 1. Resolves the Netlify CLI (auto-installs if missing).
 2. Resolves your auth token (parameter > env var > `ntl login`).
-3. Resolves the Netlify site ID (or creates a new site).
-4. Runs `netlify deploy ...` and records the result.
+3. Runs your registered npm commands (e.g. `WithNpmRunCommand("build")`) to produce the deploy directory.
+4. Resolves the Netlify site ID (or creates a new site).
+5. Runs `netlify deploy ...` and records the result.
 
 See [Configuration](/netlify-aspire-integration/guides/configuration/) for the full list of options, and
 [Authentication](/netlify-aspire-integration/guides/auth/) for the precedence rules.

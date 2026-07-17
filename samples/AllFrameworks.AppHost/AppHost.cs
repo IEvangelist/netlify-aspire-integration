@@ -11,6 +11,7 @@ builder.Pipeline.AddNetlifyDeployPipeline();
 // Astro app - Static Site Generator
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {
@@ -23,6 +24,7 @@ builder.AddJavaScriptApp("astro", "../astro")
 // React app - Vite + TypeScript
 builder.AddJavaScriptApp("react", "../react")
     .WithHttpEndpoint(targetPort: 5173, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {
@@ -35,6 +37,7 @@ builder.AddJavaScriptApp("react", "../react")
 // Vue app - Vite
 builder.AddJavaScriptApp("vue", "../vue")
     .WithHttpEndpoint(targetPort: 5174, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {
@@ -47,6 +50,7 @@ builder.AddJavaScriptApp("vue", "../vue")
 // Angular app - Angular CLI
 builder.AddJavaScriptApp("angular", "../angular", "start")
     .WithHttpEndpoint(targetPort: 4200, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {
@@ -59,6 +63,7 @@ builder.AddJavaScriptApp("angular", "../angular", "start")
 // Svelte app - Vite + TypeScript
 builder.AddJavaScriptApp("svelte", "../svelte")
     .WithHttpEndpoint(targetPort: 5175, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {
@@ -71,6 +76,7 @@ builder.AddJavaScriptApp("svelte", "../svelte")
 // Next.js app - Static Export (requires next.config.js with output: 'export')
 builder.AddJavaScriptApp("next", "../next")
     .WithHttpEndpoint(targetPort: 3000, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions()
         {

@@ -20,6 +20,9 @@ builder.Pipeline.AddNetlifyDeployPipeline();
 
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
+    // Build the site before deploying so the `dist` folder exists.
+    // The deploy pipeline's "Run npm commands" step runs this during `aspire deploy`.
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist", authToken);
 
 builder.Build().Run();
