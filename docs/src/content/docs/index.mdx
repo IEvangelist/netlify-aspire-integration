@@ -67,6 +67,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 builder.Pipeline.AddNetlifyDeployPipeline();
 
 builder.AddJavaScriptApp("astro", "../astro")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist");
 
 builder.Build().Run();
@@ -82,6 +83,7 @@ await builder.pipeline().addNetlifyDeployPipeline();
 
 const astro = await builder.addJavaScriptApp("astro", "../astro");
 await astro
+  .withNpmRunCommand("build")
   .publishAsNetlifySite({ dir: "dist", noBuild: true });
 
 await builder.build().run();

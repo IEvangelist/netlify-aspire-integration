@@ -43,6 +43,7 @@ var authToken = builder.AddParameterFromConfiguration(
     "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
 
 builder.AddJavaScriptApp("astro", "../astro")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist", authToken);
 ```
 

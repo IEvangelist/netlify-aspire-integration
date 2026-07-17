@@ -32,11 +32,35 @@ The auth token resolved at deploy time is invalid or expired.
 the create-site path when `CreateSite` is empty or whitespace, so an unset value
 falls back to `Site` resolution.
 
+## "The deploy directory 'dist' has not been found"
+
+The directory-only overload `PublishAsNetlifySite("dist", ...)` (and the full
+options form with `NoBuild = true`) deploys a prebuilt folder as-is — it does
+**not** build the site. If nothing produced that folder first, the Netlify CLI
+fails with:
+
+```txt
+Error: The deploy directory "…/dist" has not been found. Did you forget to run 'netlify build'?
+```
+
+Wire the build into the AppHost so the deploy pipeline's "Run npm commands" step
+produces the directory before deploying:
+
+```csharp
+builder.AddJavaScriptApp("astro", "../astro")
+    .WithNpmRunCommand("build")   // runs `npm run build` during `aspire deploy`
+    .PublishAsNetlifySite("dist", authToken);
+```
+
+Match the script name and `Dir` to your framework (e.g. Next.js static export
+uses `out`, Angular uses `dist/<project>/browser`).
+
 ## Deploy succeeds but the site still serves the old build
 
 `PublishAsNetlifySite("dist", ...)` deploys the directory as-is (`NoBuild = true`).
-Make sure your build step (`npm run build`) ran *before* `aspire deploy` — the
-`AllFrameworks.AppHost` workflow shows the typical pattern in CI.
+Make sure the site is rebuilt *before* it's deployed — the simplest way is to add
+`.WithNpmRunCommand("build")` to the app so the pipeline rebuilds on every
+`aspire deploy`. The `AllFrameworks.AppHost` sample shows the typical pattern.
 
 ## TypeScript AppHost: `publishAsNetlifySite` is missing from `.aspire/modules/aspire.mjs`
 

@@ -17,6 +17,7 @@ is a Vite + React + TypeScript SPA. `npm run build` writes a static bundle to
 ```csharp
 builder.AddJavaScriptApp("react", "../react")
     .WithHttpEndpoint(targetPort: 5173, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions
         {
@@ -34,6 +35,7 @@ builder.AddJavaScriptApp("react", "../react")
 builder
   .addJavaScriptApp("react", "../react")
   .withHttpEndpoint({ targetPort: 5173, env: "PORT" })
+  .withNpmRunCommand("build")
   .publishAsNetlifySite(
     {
       dir: "dist",

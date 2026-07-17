@@ -17,6 +17,7 @@ uses Astro's static site generator. `npm run build` writes prerendered assets to
 ```csharp
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist", authToken);
 ```
 
@@ -27,6 +28,7 @@ builder.AddJavaScriptApp("astro", "../astro")
 builder
   .addJavaScriptApp("astro", "../astro")
   .withHttpEndpoint({ targetPort: 4321, env: "PORT" })
+  .withNpmRunCommand("build")
   .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
 ```
 

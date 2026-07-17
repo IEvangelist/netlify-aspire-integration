@@ -17,6 +17,7 @@ writes a fully static bundle to `out/`.
 ```csharp
 builder.AddJavaScriptApp("next", "../next")
     .WithHttpEndpoint(targetPort: 3000, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions
         {
@@ -34,6 +35,7 @@ builder.AddJavaScriptApp("next", "../next")
 builder
   .addJavaScriptApp("next", "../next")
   .withHttpEndpoint({ targetPort: 3000, env: "PORT" })
+  .withNpmRunCommand("build")
   .publishAsNetlifySite(
     {
       dir: "out",

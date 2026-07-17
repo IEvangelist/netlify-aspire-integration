@@ -17,6 +17,7 @@ is deployed as a static site to Netlify.
 ```csharp
 builder.AddJavaScriptApp("angular", "../angular", "start")
     .WithHttpEndpoint(targetPort: 4200, env: "PORT")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
         deployOptions: new NetlifyDeployOptions
         {
@@ -34,6 +35,7 @@ builder.AddJavaScriptApp("angular", "../angular", "start")
 builder
   .addJavaScriptApp("angular", "../angular", "start")
   .withHttpEndpoint({ targetPort: 4200, env: "PORT" })
+  .withNpmRunCommand("build")
   .publishAsNetlifySite(
     {
       dir: "dist/angular/browser",

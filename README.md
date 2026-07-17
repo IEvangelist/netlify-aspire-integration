@@ -31,6 +31,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 builder.Pipeline.AddNetlifyDeployPipeline();
 
 builder.AddJavaScriptApp("astro", "../astro")
+    .WithNpmRunCommand("build")
     .PublishAsNetlifySite("dist");
 
 builder.Build().Run();
