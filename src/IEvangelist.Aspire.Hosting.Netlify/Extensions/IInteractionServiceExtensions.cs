@@ -5,6 +5,7 @@ namespace Aspire.Hosting;
 
 internal static class IInteractionServiceExtensions
 {
+    [AspireExportIgnore(Reason = "Internal helper used by pipeline steps.")]
     public static bool IsAvailable(
         this IInteractionService interactionService,
         IConfiguration configuration)

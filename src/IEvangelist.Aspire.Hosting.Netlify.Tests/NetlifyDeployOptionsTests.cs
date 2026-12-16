@@ -154,6 +154,29 @@ public class NetlifyDeployOptionsTests
     }
 
     [Fact]
+    public void ToArguments_AlwaysEmitsNoBuildAndJson()
+    {
+        var (args, _) = new NetlifyDeployOptions().ToArguments();
+
+        Assert.Contains("--no-build", args);
+        Assert.Contains("--json", args);
+    }
+
+    [Fact]
+    public void ToArguments_UsesResolvedOverrides_WithoutMutatingOptions()
+    {
+        var options = new NetlifyDeployOptions { Dir = "dist", Site = "configured" };
+
+        var (args, _) = options.ToArguments(dir: "out", auth: "resolved-token", site: "resolved-site");
+
+        Assert.Equal("out", args[Array.IndexOf(args, "--dir") + 1]);
+        Assert.Equal("resolved-token", args[Array.IndexOf(args, "--auth") + 1]);
+        Assert.Equal("resolved-site", args[Array.IndexOf(args, "--site") + 1]);
+        Assert.Null(options.Auth);
+        Assert.Equal("configured", options.Site);
+    }
+
+    [Fact]
     public void ToEnvironmentDescription_ReturnsProduction_WhenProd()
     {
         Assert.Equal("production", new NetlifyDeployOptions { Prod = true }.ToEnvironmentDescription());
