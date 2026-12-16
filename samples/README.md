@@ -1,43 +1,38 @@
 # Samples
 
-Hands-on samples for [`Aspire.Hosting.Netlify`](../src/IEvangelist.Aspire.Hosting.Netlify) — pick
-a starting point that fits how you want to learn.
+Runnable AppHosts for [`IEvangelist.Aspire.Hosting.Netlify`](../src/IEvangelist.Aspire.Hosting.Netlify).
 
-## Pick a starting point
+| Sample | What it shows |
+| --- | --- |
+| [`Quickstart.AppHost`](Quickstart.AppHost/) | One Astro site from a C# AppHost with `PublishAsNetlifySite(authToken: authToken)`. Start here. |
+| [`Quickstart.AppHost.TypeScript`](Quickstart.AppHost.TypeScript/) | The same deploy from a TypeScript AppHost (`apphost.mts`). |
+| [`Quickstart.AppHost.Go`](Quickstart.AppHost.Go/) | The same deploy from a Go AppHost (`apphost.go`, preview in Aspire 17). |
+| [`AllFrameworks.AppHost`](AllFrameworks.AppHost/) | Angular, Astro, Next.js, React, Svelte, and Vue in one AppHost, each with its own site ID. |
 
-| Sample | What it is | Best for |
-| --- | --- | --- |
-| [`Quickstart.AppHost`](Quickstart.AppHost/) | Minimal C# AppHost that publishes a single Astro site using the directory-only `PublishAsNetlifySite("dist", authToken)` overload. | First-time users who want the smallest possible "deploy a site to Netlify" demo in C#. |
-| [`Quickstart.AppHost.TypeScript`](Quickstart.AppHost.TypeScript/) | The same single-Astro deploy authored as a TypeScript AppHost via the [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/). | Showing the multi-language surface and validating ATS exports. |
-| [`AllFrameworks.AppHost`](AllFrameworks.AppHost/) | Six-site demo that publishes Angular, Astro, Next.js, React, Svelte, and Vue sites in a single AppHost. | Showcasing the integration end-to-end and validating multi-site deploys. |
+## Frontend apps
 
-## Framework demos
+The AppHosts above point at these apps:
 
-The six frontend apps used by `AllFrameworks.AppHost` live alongside the AppHost so
-they're easy to discover, edit, and run on their own:
+- [`angular/`](angular/): Angular CLI, output in `dist/angular/browser`
+- [`astro/`](astro/): Astro static site, output in `dist`
+- [`next/`](next/): Next.js with `output: 'export'`, output in `out`
+- [`react/`](react/): Vite + React + TypeScript, output in `dist`
+- [`svelte/`](svelte/): Vite + Svelte + TypeScript, output in `dist`
+- [`vue/`](vue/): Vite + Vue 3, output in `dist`
 
-- [`angular/`](angular/) — Angular CLI app with browser builder output.
-- [`astro/`](astro/) — Astro static site generator.
-- [`next/`](next/) — Next.js with `output: 'export'` for static deploys.
-- [`react/`](react/) — Vite + React + TypeScript SPA.
-- [`svelte/`](svelte/) — Vite + Svelte + TypeScript SPA.
-- [`vue/`](vue/) — Vite + Vue 3 SPA.
-
-Each folder contains its own `README.md` with framework-specific run/build steps.
+You don't need to build them first; `aspire deploy` installs and builds each one.
 
 ## Run a sample
 
+From the repo root:
+
 ```sh
-# Single-site quickstart (C#)
 aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
-
-# Single-site quickstart (TypeScript)
 aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
-
-# Six-site demo
+aspire run --apphost samples/Quickstart.AppHost.Go/apphost.go
 aspire run --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
 
-By default, the repo's [`aspire.config.json`](../aspire.config.json) points at
-`AllFrameworks.AppHost`, so a bare `aspire run` from the repo root launches the
-full demo.
+Swap `run` for `deploy` to ship to Netlify. The repo's
+[`aspire.config.json`](../aspire.config.json) points at `AllFrameworks.AppHost`,
+so a bare `aspire run` from the root starts the full demo.

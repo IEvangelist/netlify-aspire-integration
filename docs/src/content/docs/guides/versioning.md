@@ -6,6 +6,16 @@ description: How MinVer derives the package version from git tags.
 This package uses [MinVer](https://github.com/adamralph/minver) to derive its
 NuGet version from git tags at build time.
 
+## Aspire compatibility
+
+Release tags follow the Aspire version they're built against, so pick the
+package line that matches your AppHost:
+
+| Package | Aspire | .NET | Notes |
+| --- | --- | --- | --- |
+| 17.0.x | 17.0.2 | 10 | Current `main`. `PublishAsNetlifySite()` alone is enough; see the [17.0 upgrade notes](/netlify-aspire-integration/release-notes/17-0-upgrade/). |
+| 13.4.x | 13.4 | 10 | Needs `AddNetlifyDeployPipeline()` and `WithNpmRunCommand("build")`. |
+
 ## How it works
 
 | Git state | NuGet version |

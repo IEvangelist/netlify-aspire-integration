@@ -1,0 +1,302 @@
+---
+title: Install
+description: Install IEvangelist.Aspire.Hosting.Netlify and its prerequisites for a C#, TypeScript, or Go AppHost.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The package is on NuGet.org as **`IEvangelist.Aspire.Hosting.Netlify`** (the
+`Aspire.*` prefix is reserved by Microsoft). It depends on `Aspire.Hosting` and
+`Aspire.Hosting.JavaScript` 17.0.2. TypeScript and Go AppHosts use the same
+package; the Aspire CLI generates a typed SDK from it.
+
+## Prerequisites
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+| Tool | Version | Check with |
+| --- | --- | --- |
+| .NET SDK | 10.0 | `dotnet --version` |
+| Aspire CLI | 17.x | `aspire --version` |
+| Node.js (to build the frontend) | 20+ | `node --version` |
+
+Install the Aspire CLI as a .NET tool:
+
+```sh
+dotnet tool install -g Aspire.Cli
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+| Tool | Version | Check with |
+| --- | --- | --- |
+| Node.js | 20.19+, 22.13+, or 24+ | `node --version` |
+| Aspire CLI | 17.x | `aspire --version` |
+
+No .NET SDK needed. Install the Aspire CLI from npm:
+
+```sh
+npm install -g @microsoft/aspire-cli
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+| Tool | Version | Check with |
+| --- | --- | --- |
+| Go | 1.26+ | `go version` |
+| Aspire CLI | 17.x | `aspire --version` |
+| Node.js (to build the frontend) | 20+ | `node --version` |
+
+No .NET SDK needed. Go AppHosts are in preview in Aspire 17. Install the Aspire
+CLI with the install script:
+
+```sh
+curl -sSL https://aspire.dev/install.sh | bash      # macOS / Linux
+irm https://aspire.dev/install.ps1 | iex            # Windows (PowerShell)
+```
+
+  </TabItem>
+</Tabs>
+
+Any install method works for any AppHost language. Others include
+`winget install Microsoft.Aspire` and `brew install --cask microsoft/aspire/aspire`;
+see [Install Aspire CLI](https://aspire.dev/get-started/install-cli/).
+
+You don't need to install the Netlify CLI. The `netlify-cli` pipeline step runs
+`npm install -g netlify-cli` if `ntl` isn't on `PATH`. Pre-installing it just
+saves a few seconds per run.
+
+## Create an AppHost
+
+Skip this if you already have one.
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```sh
+aspire init --language csharp
+```
+
+Creates a single-file `apphost.cs` and `aspire.config.json`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```sh
+aspire init --language typescript
+```
+
+Creates `apphost.mts`, `package.json`, `tsconfig.apphost.json`,
+`aspire.config.json`, and the generated SDK in `.aspire/modules/`. Run it in an
+empty folder; in a folder that already has a `package.json` it nests the
+AppHost in `aspire-apphost/`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```sh
+aspire init --language go
+```
+
+Creates `apphost.go`, `go.mod`, `aspire.config.json`, and the generated Go
+package in `.aspire/modules/`.
+
+  </TabItem>
+</Tabs>
+
+## Add the package
+
+:::caution[Don't use `aspire add` for this package]
+`aspire add` can't install this package today: the Aspire
+CLI only discovers packages whose IDs start with `Aspire`. Add it by hand as
+shown below. `aspire add` is fine for Microsoft's `Aspire.*` packages.
+:::
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+Add the JavaScript hosting package, then the Netlify package.
+
+```sh
+aspire add javascript
+```
+
+For a single-file `apphost.cs`, add a `#:package` directive at the top:
+
+```csharp title="apphost.cs"
+#:package Aspire.Hosting.AppHost@17.0.2
+#:package Aspire.Hosting.JavaScript@17.0.2
+#:package IEvangelist.Aspire.Hosting.Netlify@<version>
+```
+
+For a project-based AppHost:
+
+```sh
+dotnet add package IEvangelist.Aspire.Hosting.Netlify
+```
+
+which leaves you with:
+
+```xml title="MyAppHost.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
+    <PackageReference Include="IEvangelist.Aspire.Hosting.Netlify" Version="<version>" />
+  </ItemGroup>
+
+</Project>
+```
+
+Aspire 17 AppHosts are plain `Microsoft.NET.Sdk` projects. If yours still uses
+`Aspire.AppHost.Sdk`, switch it over (the old SDK warns with ASPIRE012). You
+don't need any `NoWarn` entries for this integration.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+Add both packages under `packages` in `aspire.config.json`:
+
+```json title="aspire.config.json"
+{
+  "appHost": {
+    "path": "apphost.mts",
+    "language": "typescript/nodejs"
+  },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+Keep any other sections `aspire init` wrote (`sdk`, `profiles`). Then
+regenerate the SDK:
+
+```sh
+aspire restore
+```
+
+`aspire run` and `aspire deploy` also regenerate it when the package list
+changes, but running `aspire restore` now gets you editor completions right
+away.
+
+  </TabItem>
+  <TabItem label="Go">
+
+Add both packages under `packages` in `aspire.config.json`:
+
+```json title="aspire.config.json"
+{
+  "appHost": {
+    "path": "apphost.go",
+    "language": "go"
+  },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+Keep any other sections `aspire init` wrote (`sdk`, `profiles`, and the
+`Aspire.Hosting.Go` entry if you use Go services). Then regenerate the SDK:
+
+```sh
+aspire restore
+```
+
+`aspire run` and `aspire deploy` also regenerate it when the package list
+changes, but running `aspire restore` now gets `go vet` and your editor working
+right away.
+
+  </TabItem>
+</Tabs>
+
+Replace `<version>` with the
+[latest version on NuGet.org](https://www.nuget.org/packages/IEvangelist.Aspire.Hosting.Netlify).
+
+## Check it works
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite();
+
+builder.Build().Run();
+```
+
+`dotnet build` (or `dotnet build apphost.cs` for a single-file AppHost) should
+succeed.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite();
+
+await builder.build().run();
+```
+
+`npx tsc -p tsconfig.apphost.json --noEmit` should pass.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	builder.AddViteApp("web", "../web").
+		PublishAsNetlifySite()
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
+```
+
+`go vet .` should pass.
+
+  </TabItem>
+</Tabs>
+
+Then `aspire deploy --list-steps` should show the `netlify-*` steps.
+
+## Next steps
+
+- [Quickstart](/netlify-aspire-integration/guides/quickstart/): first deploy, step by step.
+- [Configuration](/netlify-aspire-integration/guides/configuration/): every option on `NetlifyDeployOptions`.

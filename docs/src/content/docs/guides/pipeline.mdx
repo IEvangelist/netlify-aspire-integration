@@ -1,0 +1,177 @@
+---
+title: Deploy pipeline
+description: The pipeline steps PublishAsNetlifySite registers, how to run one site, and how to hook in your own steps.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+`PublishAsNetlifySite()` adds Netlify steps to Aspire's deploy pipeline. There's
+nothing else to register. `aspire deploy` runs them along with any other
+deploy steps in your AppHost.
+
+## The steps
+
+```txt
+netlify-cli ──► netlify-auth ──┐
+netlify-build-<app> ───────────┴──► netlify-deploy-<app> ──► deploy
+```
+
+`netlify-cli` and `netlify-auth` are shared and run once per pipeline run. Each
+site gets its own build and deploy step, named after the JavaScript resource
+(`netlify-build-web`, `netlify-deploy-web`). Builds start right away, in
+parallel with the CLI check and with each other.
+
+| Step | What it does |
+| --- | --- |
+| `netlify-cli` | Runs `ntl --version`. If that fails, installs `netlify-cli` globally with npm and puts npm's global bin folder on `PATH` for the rest of the run. |
+| `netlify-auth` | Resolves a token for each site: `authToken` parameter, then `NETLIFY_AUTH_TOKEN`, then `NetlifyDeployOptions.Auth`. If a site has none, it reuses your existing `ntl login` session or runs `ntl login`. In CI it fails fast instead. |
+| `netlify-build-<app>` | Installs dependencies, runs any `WithNpmCommand`/`WithNpmRunCommand` commands, then the app's build script. See [How the build works](/netlify-aspire-integration/guides/configuration/#how-the-build-works). Tagged `build-compute`. |
+| `netlify-deploy-<app>` | Resolves the site ID, checks the output folder exists, runs `ntl deploy --dir <dir> --no-build --json ...`, and reports the live URL. Tagged `deploy-compute`. |
+
+The site ID order is documented in
+[Configuration](/netlify-aspire-integration/guides/configuration/#site-id-resolution).
+When a deploy creates a site (`CreateSite`) or you enter an ID at the prompt,
+the ID is saved to Aspire's deployment state so the next deploy reuses it.
+
+## See the graph
+
+```sh
+aspire deploy --list-steps
+```
+
+This prints every step and its dependencies without running anything. Handy
+for checking step names before you hook into them.
+
+## Deploy one site
+
+Use `aspire do` with the site's deploy step. Its dependencies (CLI, auth, and
+that site's build) run too; other sites are left alone.
+
+```sh
+aspire do netlify-deploy-web
+```
+
+`aspire do netlify-build-web` just builds, which is a quick way to check the
+build works before you deploy.
+
+## Add your own steps
+
+Hook into the graph with `dependsOn` (run after) and `requiredBy` (run before).
+Step names are plain strings, so use the names from `--list-steps`. The first
+step below runs after the build and before the upload, which is the place to
+generate files into `dist/`. The second runs after the deploy, for smoke tests
+or notifications.
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+using Microsoft.Extensions.Logging;
+
+builder.Pipeline.AddStep("generate-sitemap", async context =>
+{
+    context.Logger.LogInformation("Writing dist/sitemap.xml");
+    // write ../web/dist/sitemap.xml
+}, dependsOn: "netlify-build-web", requiredBy: "netlify-deploy-web");
+
+builder.Pipeline.AddStep("smoke-test-web", async context =>
+{
+    context.Logger.LogInformation("Checking the deployed site");
+    // hit the deployed URL
+}, dependsOn: "netlify-deploy-web", requiredBy: "deploy");
+```
+
+The `using` goes at the top of the file. `dependsOn` and `requiredBy` also take
+a `string[]` (`new[] { "a", "b" }`) when a step has more than one neighbor.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+await builder.pipeline().addStep("generate-sitemap", async (context) => {
+  await context.logger().logInformation("Writing dist/sitemap.xml");
+  // write ../web/dist/sitemap.xml
+}, { dependsOn: ["netlify-build-web"], requiredBy: ["netlify-deploy-web"] });
+
+await builder.pipeline().addStep("smoke-test-web", async (context) => {
+  await context.logger().logInformation("Checking the deployed site");
+  // hit the deployed URL
+}, { dependsOn: ["netlify-deploy-web"], requiredBy: ["deploy"] });
+```
+
+`dependsOn` and `requiredBy` are always arrays.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+pipeline := builder.Pipeline()
+
+if err := pipeline.AddStep("generate-sitemap", func(ctx aspire.PipelineStepContext) {
+	ctx.Logger().LogInformation("Writing dist/sitemap.xml")
+	// write ../web/dist/sitemap.xml
+},
+	aspire.AddStepDependsOn{"netlify-build-web"},
+	aspire.AddStepRequiredBy{"netlify-deploy-web"}); err != nil {
+	log.Fatal(aspire.FormatError(err))
+}
+
+if err := pipeline.AddStep("smoke-test-web", func(ctx aspire.PipelineStepContext) {
+	ctx.Logger().LogInformation("Checking the deployed site")
+	// hit the deployed URL
+},
+	aspire.AddStepDependsOn{"netlify-deploy-web"},
+	aspire.AddStepRequiredBy{"deploy"}); err != nil {
+	log.Fatal(aspire.FormatError(err))
+}
+```
+
+Unlike the resource methods, `AddStep` returns its error directly, so check it
+where you call it.
+
+  </TabItem>
+</Tabs>
+
+:::note[Upgrading?]
+Older versions used `netlify-check-cli`, `netlify-install-cli`,
+`netlify-authenticate-cli`, `netlify-run-npm-commands`,
+`netlify-resolve-site-id`, and `netlify-deploy`. Those names are gone. Point
+custom steps at the names above. See the
+[17.0 upgrade notes](/netlify-aspire-integration/release-notes/17-0-upgrade/).
+:::
+
+## Output
+
+Each line is prefixed with its step, so parallel builds stay readable:
+
+```txt
+(netlify-cli) ✓ netlify-cli/24.0.0
+(netlify-auth) ✓ Using NETLIFY_AUTH_TOKEN
+(netlify-build-astro) → npm ci
+(netlify-build-astro) → npm run build
+(netlify-build-astro) ✓ Done (4.0s)
+(netlify-deploy-astro) ✓ Site 0000…0001 (NETLIFY_SITE_ID)
+(netlify-deploy-astro) → Uploading 'dist' (preview)
+(netlify-deploy-astro) ✓ Live at https://abc123--your-site.netlify.app
+```
+
+The site line says where the ID came from: `deploy options`, `saved state`,
+`.netlify/state.json`, `NETLIFY_SITE_ID`, or `prompt`. Every deployed URL is
+also listed in the summary printed at the end of the run.
+
+When something fails you get a one-line reason, plus the tail of the command's
+output when it adds anything (npm warnings are filtered out):
+
+```txt
+(netlify-deploy-astro) ✗ Netlify deploy failed (exit code 1): Unauthorized: could not retrieve project
+```
+
+A failed build or deploy fails the whole pipeline, and `aspire deploy` exits
+non-zero. See [Troubleshooting](/netlify-aspire-integration/guides/troubleshooting/)
+for common messages.
+
+## See also
+
+- [Configuration](/netlify-aspire-integration/guides/configuration/)
+- [Authentication](/netlify-aspire-integration/guides/auth/)
+- [CI/CD](/netlify-aspire-integration/guides/ci-cd/)

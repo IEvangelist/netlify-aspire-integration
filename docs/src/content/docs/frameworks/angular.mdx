@@ -6,65 +6,155 @@ description: Wire up an Angular CLI app for Netlify deploys via Aspire.Hosting.N
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The Angular sample under [`samples/angular`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/angular)
-is a standard Angular CLI app whose `ng build` output (`dist/angular/browser/`)
-is deployed as a static site to Netlify.
+is a standard Angular CLI app. `ng build` writes to `dist/<project>/browser/`,
+which isn't the default, so this is one of the few cases where you set `Dir`.
 
 ## AppHost wiring
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
 builder.AddJavaScriptApp("angular", "../angular", "start")
     .WithHttpEndpoint(targetPort: 4200, env: "PORT")
-    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
-        deployOptions: new NetlifyDeployOptions
+        new NetlifyDeployOptions
         {
             Dir = "dist/angular/browser",
-            NoBuild = true,
-            Site = "<your-site-id>"
+            Site = "<your-site-id>",
         },
-        authToken: authToken);
+        authToken);
+
+builder.Build().Run();
 ```
 
   </TabItem>
   <TabItem label="TypeScript">
 
-```ts
-builder
-  .addJavaScriptApp("angular", "../angular", "start")
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("angular", "../angular", { runScriptName: "start" })
   .withHttpEndpoint({ targetPort: 4200, env: "PORT" })
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite(
-    {
+  .publishAsNetlifySite({
+    deployOptions: {
       dir: "dist/angular/browser",
-      noBuild: true,
       site: "<your-site-id>",
     },
-    { authToken },
-  );
+    authToken,
+  });
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	authToken := builder.AddParameterFromConfiguration(
+		"netlify-token", "NETLIFY_AUTH_TOKEN",
+		aspire.AddParameterFromConfigurationSecret(true))
+
+	builder.AddJavaScriptApp("angular", "../angular", aspire.AddJavaScriptAppRunScriptName("start")).
+		WithHttpEndpoint(aspire.HttpEndpointTargetPort(4200), aspire.HttpEndpointEnv("PORT")).
+		PublishAsNetlifySite(
+			aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+				Dir:  aspire.StringPtr("dist/angular/browser"),
+				Site: aspire.StringPtr("<your-site-id>"),
+			}),
+			aspire.PublishAsNetlifySiteAuthToken(authToken))
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
 ```
 
   </TabItem>
 </Tabs>
 
-Angular's browser builder writes to `dist/<projectName>/browser/`, so `Dir` must
-include the project name segment. The `"start"` script is what Aspire invokes to
-boot the dev server (`ng serve --port $PORT`).
+Each tab is a complete AppHost. Package setup for each language is in
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
 
-## Build & deploy locally
+On `aspire deploy` the pipeline runs `npm ci` and `npm run build` for you, then
+uploads `dist/angular/browser`. `Site` and `authToken` are optional; leave them out locally and
+you'll be prompted for the site and logged in through the Netlify CLI.
+
+`Dir` must include the project name (`angular` here, from `angular.json`).
+The third `AddJavaScriptApp` argument, `"start"`, is the script Aspire runs
+for `aspire run` (`ng serve`). The deploy still runs `npm run build`.
+
+## Deploy it
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+The repo's C# sample wires up all six frameworks. From the repo root:
 
 ```sh
-cd samples/angular
-npm ci
-npm run build
-cd ../..
 aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
+
+That deploys every site. To ship just this one:
+
+```sh
+aspire do netlify-deploy-angular --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+```
+
+In your own AppHost, run the same commands from its folder without `--apphost`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+From the folder with `apphost.mts`:
+
+```sh
+aspire deploy                      # every site in the AppHost
+aspire do netlify-deploy-angular   # just this one
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+From the folder with `apphost.go`:
+
+```sh
+aspire deploy                      # every site in the AppHost
+aspire do netlify-deploy-angular   # just this one
+```
+
+  </TabItem>
+</Tabs>
 
 ## See also
 
 - [Angular CLI docs](https://angular.dev/tools/cli)
 - [Configuration](/netlify-aspire-integration/guides/configuration/)
-- [Authentication](/netlify-aspire-integration/guides/auth/)

@@ -3,6 +3,11 @@ title: 13.4 upgrade notes
 description: What changed when Aspire.Hosting.Netlify moved to Aspire 13.4.0.
 ---
 
+:::note
+These notes are kept for history. If you're upgrading today, go straight to the
+[17.0 upgrade notes](/netlify-aspire-integration/release-notes/17-0-upgrade/).
+:::
+
 `Aspire.Hosting.Netlify` is now built against **Aspire 13.4.0**.
 
 ## What changed

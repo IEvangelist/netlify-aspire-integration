@@ -1,149 +1,412 @@
 ---
 title: Quickstart
-description: Get a Netlify deploy running through Aspire in under a minute, from a C# or TypeScript AppHost.
+description: Deploy a JavaScript app to Netlify from a C#, TypeScript, or Go Aspire AppHost.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-This guide is dual-language. Pick the AppHost flavour you want and the rest of
-the page will follow your choice.
+The whole integration is one call, `PublishAsNetlifySite()`, on a JavaScript
+app in your AppHost. Run `aspire deploy` and the pipeline installs your
+dependencies, runs the app's `build` script, and uploads the output to Netlify.
 
-## 1. Scaffold an AppHost
+This page goes from an empty folder to a live site. Pick your AppHost language
+in any tab and every tab on the site switches with it.
 
-<Tabs syncKey="lang">
+The examples assume a layout like this, with your frontend next to the AppHost:
+
+```txt
+my-app/
+├── apphost/   ← created in step 2
+└── web/       ← your Vite, Astro, React, ... app
+```
+
+## 1. Install the tools
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0),
+the Aspire CLI, and Node.js 20+ to build the frontend.
+
+```sh
+dotnet tool install -g Aspire.Cli
+```
+
+```sh
+dotnet --version   # 10.0.x or later
+aspire --version   # 17.x
+node --version     # v20 or later
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+You need Node.js (20.19+, 22.13+, or 24+) and the Aspire CLI. You don't need
+the .NET SDK.
+
+```sh
+npm install -g @microsoft/aspire-cli
+```
+
+```sh
+node --version     # v20.19+, v22.13+, or v24+
+aspire --version   # 17.x
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+You need [Go 1.26+](https://go.dev/dl/), the Aspire CLI, and Node.js 20+ to
+build the frontend. You don't need the .NET SDK. Go AppHosts are in preview in
+Aspire 17.
+
+```sh
+curl -sSL https://aspire.dev/install.sh | bash      # macOS / Linux
+irm https://aspire.dev/install.ps1 | iex            # Windows (PowerShell)
+```
+
+```sh
+go version         # go1.26 or later
+aspire --version   # 17.x
+node --version     # v20 or later
+```
+
+  </TabItem>
+</Tabs>
+
+You don't need the Netlify CLI. The pipeline installs it on first deploy if
+`ntl` isn't on `PATH`. More options in [Install](/netlify-aspire-integration/guides/install/).
+
+## 2. Create an AppHost
+
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```sh
-mkdir MyAppHost && cd MyAppHost
-aspire init
-aspire add IEvangelist.Aspire.Hosting.Netlify
-aspire add Aspire.Hosting.JavaScript
+mkdir apphost && cd apphost
+aspire init --language csharp
 ```
 
-`aspire init` drops a minimal C# AppHost project. `aspire add` adds the
-hosting integrations (and updates the AppHost's `.csproj`).
+You get a single-file AppHost, `apphost.cs`, plus `aspire.config.json`. If you
+already have a project-based AppHost (`.csproj`), use that instead; step 3
+covers both.
 
   </TabItem>
   <TabItem label="TypeScript">
 
 ```sh
-mkdir MyAppHost && cd MyAppHost
-aspire init
-aspire add IEvangelist.Aspire.Hosting.Netlify
-aspire add Aspire.Hosting.JavaScript
+mkdir apphost && cd apphost
+aspire init --language typescript
 ```
 
-`aspire init` drops `apphost.mts`, `aspire.config.json`, `package.json`,
-`tsconfig.apphost.json`, and a `.aspire/modules/` folder for generated
-TypeScript surface bindings (the CLI will prompt you to choose TypeScript).
-`aspire add` registers each integration in `aspire.config.json` and regenerates
-`.aspire/modules/`.
+You get `apphost.mts`, `package.json`, `tsconfig.apphost.json`,
+`aspire.config.json`, and a generated SDK in `.aspire/modules/` (already in
+`.gitignore`).
+
+  </TabItem>
+  <TabItem label="Go">
+
+```sh
+mkdir apphost && cd apphost
+aspire init --language go
+```
+
+You get `apphost.go`, `go.mod`, `aspire.config.json`, and a generated Go
+package in `.aspire/modules/` (already in `.gitignore`). `go.mod` points the
+`apphost/modules/aspire` import at that folder.
 
   </TabItem>
 </Tabs>
 
-## 2. Wire up your frontend
+## 3. Add the integration
 
-Point the AppHost at your frontend folder. Add `WithNpmRunCommand("build")`
-so the deploy pipeline builds the site (producing the `dist/` output) before
-uploading it to Netlify:
+The package is `IEvangelist.Aspire.Hosting.Netlify` on NuGet.org. It builds on
+Microsoft's `Aspire.Hosting.JavaScript`, so add that too.
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
+Add the JavaScript hosting package with the Aspire CLI:
+
+```sh
+aspire add javascript
+```
+
+Then add the Netlify package. In a single-file `apphost.cs`, add a directive at
+the top next to the others:
+
 ```csharp
-using Aspire.Hosting;
-using Aspire.Hosting.JavaScript;
+#:package IEvangelist.Aspire.Hosting.Netlify@<version>
+```
+
+In a project-based AppHost, use `dotnet`:
+
+```sh
+dotnet add package IEvangelist.Aspire.Hosting.Netlify
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+Add both packages to the `packages` section of `aspire.config.json`:
+
+```json title="aspire.config.json"
+{
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+Then regenerate the SDK:
+
+```sh
+aspire restore
+```
+
+`.aspire/modules/aspire.mts` now has `publishAsNetlifySite`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+Add both packages to the `packages` section of `aspire.config.json`:
+
+```json title="aspire.config.json"
+{
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+Then regenerate the SDK:
+
+```sh
+aspire restore
+```
+
+`.aspire/modules/aspire.go` now has `PublishAsNetlifySite`.
+
+  </TabItem>
+</Tabs>
+
+Replace `<version>` with the
+[latest version on NuGet.org](https://www.nuget.org/packages/IEvangelist.Aspire.Hosting.Netlify).
+`aspire add` won't work for this package: the Aspire CLI only
+searches packages whose IDs start with `Aspire`, so it won't find this one.
+
+## 4. Point it at your frontend
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp title="apphost.cs"
+#:package Aspire.Hosting.AppHost@17.0.2
+#:package Aspire.Hosting.JavaScript@17.0.2
+#:package IEvangelist.Aspire.Hosting.Netlify@<version>
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Optional: bind an auth token from configuration / user secrets.
-var authToken = builder.AddParameterFromConfiguration(
-    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
-
-builder.Pipeline.AddNetlifyDeployPipeline();
-
-builder.AddJavaScriptApp("astro", "../astro")
-    .WithNpmRunCommand("build")
-    .PublishAsNetlifySite("dist", authToken);
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite();
 
 builder.Build().Run();
 ```
 
-The single-argument overload of `PublishAsNetlifySite` is shorthand for
-`new NetlifyDeployOptions { Dir = "dist", NoBuild = true }`. Because it sets
-`NoBuild = true`, the `dist/` folder must already exist at deploy time —
-`WithNpmRunCommand("build")` ensures the pipeline builds it first. Use the full
-`NetlifyDeployOptions` form when you need a `Site`, `Message`, or
-`Production` flag.
+In a project-based AppHost the code is the same, minus the `#:package` lines.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite();
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	builder.AddViteApp("web", "../web").
+		PublishAsNetlifySite()
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
+```
+
+Errors from the `Add...` and `With...` calls are collected and returned by
+`builder.Build()`, so you only check there.
+
+  </TabItem>
+</Tabs>
+
+That's all the AppHost needs. You don't have to register pipeline steps, add a
+`build` command, or set the output folder; the output folder comes from the
+JavaScript app (`dist` for Vite). Set `Dir` only when your framework writes
+somewhere else, like [Angular](/netlify-aspire-integration/frameworks/angular/)
+or [Next.js](/netlify-aspire-integration/frameworks/next/).
+
+Not a Vite app? Use `AddJavaScriptApp` instead of `AddViteApp`. If you use
+pnpm, yarn, or bun (`WithPnpm()`, `WithYarn()`, ...), the deploy build uses
+that too.
+
+## 5. Pass a token (optional)
+
+Locally, the pipeline reuses your `ntl login` session or opens a browser to log
+in. For anything non-interactive, set `NETLIFY_AUTH_TOKEN` or pass a token
+parameter:
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite(authToken: authToken);
+```
 
   </TabItem>
   <TabItem label="TypeScript">
 
 ```ts
-// apphost.mts
-import { createBuilder } from "./.aspire/modules/aspire.mjs";
-
-const builder = await createBuilder();
-
 const authToken = await builder.addParameterFromConfiguration(
   "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
 
-await builder.pipeline().addNetlifyDeployPipeline();
-
-const astro = await builder.addJavaScriptApp("astro", "../astro");
-await astro
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
-
-await builder.build().run();
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite({ authToken });
 ```
 
-Aspire 13.4 projects this integration's `[AspireExport]`-annotated surface into
-TypeScript through `.aspire/modules/aspire.mjs`. The `publishAsNetlifySite`,
-`addNetlifyDeployPipeline`, `withNpmCommand`, and `withNpmRunCommand`
-functions are generated automatically.
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+authToken := builder.AddParameterFromConfiguration(
+	"netlify-token", "NETLIFY_AUTH_TOKEN",
+	aspire.AddParameterFromConfigurationSecret(true))
+
+builder.AddViteApp("web", "../web").
+	PublishAsNetlifySite(aspire.PublishAsNetlifySiteAuthToken(authToken))
+```
 
   </TabItem>
 </Tabs>
 
-## 3. Run locally
+See [Authentication](/netlify-aspire-integration/guides/auth/) for how the token
+is resolved and how to store it with `aspire secret`.
+
+## 6. Run and deploy
+
+From the `apphost` folder:
 
 ```sh
-aspire run
+aspire run      # dev server + dashboard
+aspire deploy   # build and ship to Netlify
 ```
 
-Aspire starts your frontend's dev server alongside the dashboard. Browse to the
-dashboard URL printed in the terminal to inspect the resource tree.
+TypeScript and Go AppHosts must be started through the Aspire CLI. Running
+`node` or `go run .` yourself skips the AppHost server the generated SDK
+connects to.
 
-## 4. Deploy
+On the first deploy you're asked for the Netlify site (project) ID unless you
+set `Site`, ran `ntl link` in the app folder, or set `NETLIFY_SITE_ID`. The ID
+is saved, so later deploys don't ask again. When it finishes you get the URL:
 
-```sh
-aspire deploy
+```txt
+(netlify-build-web) → npm ci
+(netlify-build-web) → npm run build
+(netlify-build-web) ✓ Done (4.0s)
+(netlify-deploy-web) ✓ Site 0000…0001 (prompt)
+(netlify-deploy-web) → Uploading 'dist' (preview)
+(netlify-deploy-web) ✓ Live at https://abc123--your-site.netlify.app
 ```
 
-The pipeline:
+Deploys are previews by default. For production, pin the site and set `Prod`:
 
-1. Resolves the Netlify CLI (auto-installs if missing).
-2. Resolves your auth token (parameter > env var > `ntl login`).
-3. Runs your registered npm commands (e.g. `WithNpmRunCommand("build")`) to produce the deploy directory.
-4. Resolves the Netlify site ID (or creates a new site).
-5. Runs `netlify deploy ...` and records the result.
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
 
-See [Configuration](/netlify-aspire-integration/guides/configuration/) for the full list of options, and
-[Authentication](/netlify-aspire-integration/guides/auth/) for the precedence rules.
+```csharp
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite(new NetlifyDeployOptions
+    {
+        Site = "<your-site-id>",
+        Prod = true,
+    });
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite({
+    deployOptions: {
+      site: "<your-site-id>",
+      prod: true,
+    },
+  });
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+builder.AddViteApp("web", "../web").
+	PublishAsNetlifySite(
+		aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+			Site: aspire.StringPtr("<your-site-id>"),
+			Prod: true,
+		}))
+```
+
+  </TabItem>
+</Tabs>
+
+Every other option is in [Configuration](/netlify-aspire-integration/guides/configuration/).
 
 ## Working samples
 
-Both flavours have a runnable sample in the repo. Clone and run:
+Each language has a runnable sample that deploys the repo's Astro app. From the
+repo root:
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 [`samples/Quickstart.AppHost`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost)
 
 ```sh
 aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
+aspire deploy --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
 ```
 
   </TabItem>
@@ -153,7 +416,21 @@ aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
 
 ```sh
 aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
+aspire deploy --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+[`samples/Quickstart.AppHost.Go`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost.Go)
+
+```sh
+aspire run --apphost samples/Quickstart.AppHost.Go/apphost.go
+aspire deploy --apphost samples/Quickstart.AppHost.Go/apphost.go
 ```
 
   </TabItem>
 </Tabs>
+
+The samples reference the integration's source project instead of a NuGet
+version, so they need the .NET 10 SDK to build it, whichever language you pick.

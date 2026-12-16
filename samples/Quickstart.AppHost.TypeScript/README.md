@@ -1,38 +1,46 @@
 # Quickstart.AppHost.TypeScript
 
-A minimal TypeScript AppHost that boots a single Astro site (the one in
-[`samples/astro`](../astro)) and demonstrates calling
-`Aspire.Hosting.Netlify` from a multi-language AppHost via the
+The [C# quickstart](../Quickstart.AppHost/) as a TypeScript AppHost: one Astro
+site ([`samples/astro`](../astro)) deployed to Netlify. The
+`publishAsNetlifySite` binding is generated from the integration's C#
+`[AspireExport]` attributes via the
 [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/).
 
-## Prereqs
+```ts
+const astro = await builder.addJavaScriptApp("astro", "../astro");
+await astro
+  .withHttpEndpoint({ targetPort: 4321, env: "PORT" })
+  .publishAsNetlifySite({ authToken });
+```
 
-The first time you clone the repo, regenerate the `.aspire/modules/` folder for
-this AppHost so the TypeScript compiler can resolve
-`./.aspire/modules/aspire.mjs`:
+Both `deployOptions` and `authToken` are optional, so `.publishAsNetlifySite()`
+works too. To set options:
+`.publishAsNetlifySite({ deployOptions: { site: "<site-id>", prod: true }, authToken })`.
+
+## Setup
+
+Generate the bindings once after cloning (they live in `.aspire/modules/`,
+which is gitignored):
 
 ```sh
 cd samples/Quickstart.AppHost.TypeScript
 aspire restore
 ```
 
-This restores `Aspire.Hosting.JavaScript` and the local
-`Aspire.Hosting.Netlify` project reference declared in `aspire.config.json`, then
-writes their TypeScript bindings into `.aspire/modules/`.
+[`aspire.config.json`](aspire.config.json) references `Aspire.Hosting.JavaScript`
+17.0.2 and the integration's local project, so changes under `src/` show up
+after the next `aspire restore`. In your own AppHost, use the NuGet version
+instead:
 
-> **Local development note.** While iterating on the integration locally,
-> change `aspire.config.json` to reference the local project path instead of
-> the published NuGet package:
->
-> ```json
-> {
->   "appHost": { "path": "./apphost.mts", "language": "typescript/nodejs" },
->   "packages": {
->     "Aspire.Hosting.JavaScript": "13.4.0",
->     "IEvangelist.Aspire.Hosting.Netlify": "../../src/IEvangelist.Aspire.Hosting.Netlify/IEvangelist.Aspire.Hosting.Netlify.csproj"
->   }
-> }
-> ```
+```json
+{
+  "appHost": { "path": "./apphost.mts", "language": "typescript/nodejs" },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
 
 ## Run
 
@@ -40,24 +48,12 @@ writes their TypeScript bindings into `.aspire/modules/`.
 aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
 ```
 
-The AppHost starts the Astro dev server alongside the Aspire dashboard.
-
 ## Deploy
 
 ```sh
 aspire deploy --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
 ```
 
-Auth resolution is identical to the C# variant — see
-[`docs/guides/auth.md`](../../docs/src/content/docs/guides/auth.md).
-
-## What this demonstrates
-
-- `addNetlifyDeployPipeline` → registered via `[AspireExport]`.
-- `publishAsNetlifySite({ dir, noBuild }, { authToken })` → the canonical
-  `[AspireExport]` overload of the C# `PublishAsNetlifySite(builder,
-  NetlifyDeployOptions, authToken)`.
-- `NetlifyDeployOptions` → marked `[AspireDto]`; the TypeScript shape is
-  generated automatically.
-- The resource graph and pipeline behave identically to the
-  [C# Quickstart](../Quickstart.AppHost/).
+Same pipeline as C#: install, `npm run build`, upload `dist`. Auth and site
+resolution are identical; see the
+[Authentication guide](https://ievangelist.github.io/netlify-aspire-integration/guides/auth/).

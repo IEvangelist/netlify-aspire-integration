@@ -1,0 +1,188 @@
+---
+title: 17.0 upgrade notes
+description: What changed when Aspire.Hosting.Netlify moved to Aspire 17.0.2, and how to update your AppHost.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+`Aspire.Hosting.Netlify` now targets **Aspire 17.0.2** (Aspire went from 13.6
+straight to 17.0). You need the Aspire CLI 17, plus the .NET 10 SDK for C#
+AppHosts or Go 1.26+ for Go AppHosts.
+
+The big change: `PublishAsNetlifySite()` is now all you need. The pipeline
+builds your app itself, figures out the output folder, and registers its own
+steps.
+
+## Migrating in five minutes
+
+### 1. Update the AppHost project
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+`Aspire.AppHost.Sdk` is deprecated in Aspire 17 (it warns with ASPIRE012). Use
+a plain SDK project with a package reference:
+
+```diff
+- <Project Sdk="Aspire.AppHost.Sdk/13.4.0">
++ <Project Sdk="Microsoft.NET.Sdk">
+  ...
+  <ItemGroup>
++   <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+-   <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.4.0" />
++   <PackageReference Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
+-   <PackageReference Include="IEvangelist.Aspire.Hosting.Netlify" Version="<old-version>" />
++   <PackageReference Include="IEvangelist.Aspire.Hosting.Netlify" Version="<version>" />
+  </ItemGroup>
+```
+
+While you're there, drop any `ASPIREPIPELINES001`, `ASPIREPIPELINES002`,
+`ASPIREPUBLISHERS001`, `ASPIREINTERACTION001`, or `ASPIRECOMPUTE001` `NoWarn`
+entries you added for this integration. They're no longer needed. The
+`CommunityToolkit.Aspire.Hosting.JavaScript.Extensions` package isn't needed
+either; the samples no longer reference it.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+Bump the versions in `aspire.config.json`:
+
+```diff
+  "packages": {
+-   "Aspire.Hosting.JavaScript": "13.4.0",
+-   "IEvangelist.Aspire.Hosting.Netlify": "<old-version>"
++   "Aspire.Hosting.JavaScript": "17.0.2",
++   "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+```
+
+Then regenerate the SDK so the new signatures show up:
+
+```sh
+aspire restore
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+Nothing to migrate: Go AppHosts are new in Aspire 17, and this is the first
+release with Go bindings. Follow the
+[Quickstart](/netlify-aspire-integration/guides/quickstart/) to set one up.
+
+  </TabItem>
+</Tabs>
+
+### 2. Simplify the AppHost code
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```diff
+- builder.Pipeline.AddNetlifyDeployPipeline();
+-
+  builder.AddJavaScriptApp("astro", "../astro")
+-     .WithNpmRunCommand("build")
+-     .PublishAsNetlifySite("dist", authToken);
++     .PublishAsNetlifySite(authToken: authToken);
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+Options moved under `deployOptions`, and the token moved into the same object:
+
+```diff
+- await builder.pipeline().addNetlifyDeployPipeline();
+- await astro
+-   .withNpmRunCommand("build")
+-   .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
++ await astro.publishAsNetlifySite({ authToken });
+```
+
+With options it looks like
+`.publishAsNetlifySite({ deployOptions: { site: "<site-id>" }, authToken })`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+Nothing to remove. For reference, the Go equivalent of the simplified call is:
+
+```go
+builder.AddJavaScriptApp("astro", "../astro").
+	PublishAsNetlifySite(aspire.PublishAsNetlifySiteAuthToken(authToken))
+```
+
+  </TabItem>
+</Tabs>
+
+What changed, in every language:
+
+- **`AddNetlifyDeployPipeline()`**: delete it. It's `[Obsolete]` and does
+  nothing (TypeScript marks `addNetlifyDeployPipeline()` as `@deprecated`; the
+  Go SDK doesn't generate obsolete methods, so a Go call won't compile).
+- **`WithNpmRunCommand("build")`**: delete it. The pipeline runs the app's
+  build script. Leaving it in is harmless; it won't run twice.
+- **`NoBuild = true`**: delete it unless you really want to skip the build.
+  It used to mean "don't let the Netlify CLI build"; now it means "don't run my
+  build script", so leaving it in deploys stale output.
+- **`Dir = "dist"`**: delete it if it matches the app's default output. Keep it
+  for Angular (`dist/<project>/browser`) and Next.js static exports (`out`).
+
+### 3. Update custom step references
+
+The pipeline steps were renamed and reorganized. If you have `dependsOn` or
+`requiredBy` pointing at the old names, update them:
+
+| Old step | New step |
+| --- | --- |
+| `netlify-check-cli`, `netlify-install-cli` | `netlify-cli` |
+| `netlify-authenticate-cli` | `netlify-auth` |
+| `netlify-run-npm-commands` | `netlify-build-<app>` (one per site) |
+| `netlify-resolve-site-id`, `netlify-deploy` | `netlify-deploy-<app>` (one per site) |
+
+Run `aspire deploy --list-steps` to see the new graph. Details in
+[Deploy pipeline](/netlify-aspire-integration/guides/pipeline/).
+
+### 4. Simplify CI
+
+The pipeline installs the Netlify CLI, installs dependencies, and builds each
+app. Remove any `npm install -g netlify-cli`, `npm ci`, or `npm run build` steps
+that ran before `aspire deploy`. See [CI/CD](/netlify-aspire-integration/guides/ci-cd/).
+
+## What's new
+
+- **Go AppHosts** (preview in Aspire 17) get a generated
+  `PublishAsNetlifySite(...)`, same as TypeScript. There's a new
+  [`samples/Quickstart.AppHost.Go`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost.Go).
+- **Per-site steps.** Each site has its own `netlify-build-<app>` and
+  `netlify-deploy-<app>` step. Builds run in parallel, and
+  `aspire do netlify-deploy-<app>` deploys a single site.
+- **Uses your package manager.** pnpm, yarn, and bun apps (`WithPnpm()`, etc.)
+  install and build with that tool, using the app's install command (`npm ci`
+  when there's a lockfile).
+- **Output folder is inferred** from the JavaScript app.
+- **Cleaner output.** One line per command, a one-line failure reason, npm
+  warnings filtered out, and every deployed URL in the end-of-run summary.
+- **More ways to find the site ID:** saved deployment state, `ntl link`
+  (`.netlify/state.json`), `NETLIFY_SITE_ID`, or a prompt. See
+  [Site ID resolution](/netlify-aspire-integration/guides/configuration/#site-id-resolution).
+- **Existing `ntl login` is reused** when no token is configured. In CI a
+  missing token fails fast with a message instead of hanging on a login.
+
+## Behavior changes
+
+| Before | Now |
+| --- | --- |
+| A failed `ntl deploy` could be swallowed and the run still reported success. | A failed build or deploy fails the pipeline and `aspire deploy` exits non-zero. |
+| `CreateSite` created a new site on every deploy. | The site is created once and its ID is saved; later deploys reuse it. |
+| `NoBuild` skipped the Netlify CLI's build. | `NoBuild` skips your app's build script in Aspire. The Netlify CLI always gets `--no-build`. |
+| `PublishAsNetlifySite("dist")` set `NoBuild = true`. | It only sets `Dir`. The app is still built. |
+| `Json` controlled `--json`. | JSON output is always requested; `Json` has no effect. |
+| `deployOptions` was required. | Both `deployOptions` and `authToken` are optional in every language. |
+
+## See also
+
+- [Quickstart](/netlify-aspire-integration/guides/quickstart/)
+- [Configuration](/netlify-aspire-integration/guides/configuration/)
+- [Deploy pipeline](/netlify-aspire-integration/guides/pipeline/)
+- [Troubleshooting](/netlify-aspire-integration/guides/troubleshooting/)

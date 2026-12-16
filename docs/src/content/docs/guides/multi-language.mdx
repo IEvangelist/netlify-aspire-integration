@@ -1,0 +1,172 @@
+---
+title: Multi-language (TypeScript and Go)
+description: Use the integration from TypeScript and Go AppHosts via the Aspire Type System.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The integration's C# API is annotated with
+[Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/)
+attributes (`[AspireExport]`, `[AspireDto]`). Aspire generates the TypeScript
+and Go bindings from those same attributes, so all three languages get the same
+surface and the same pipeline behavior.
+
+Go AppHosts are new in Aspire 17 and still in preview.
+
+## Side by side
+
+The same site, with an explicit site ID and token, in each language:
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
+builder.AddJavaScriptApp("astro", "../astro")
+    .PublishAsNetlifySite(new NetlifyDeployOptions { Site = "<site-id>" }, authToken);
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts title="apphost.mts"
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("astro", "../astro")
+  .publishAsNetlifySite({
+    deployOptions: { site: "<site-id>" },
+    authToken,
+  });
+```
+
+Builder methods return promise-like handles you can chain; `await` the chain
+once at the end.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+authToken := builder.AddParameterFromConfiguration(
+	"netlify-token", "NETLIFY_AUTH_TOKEN",
+	aspire.AddParameterFromConfigurationSecret(true))
+
+builder.AddJavaScriptApp("astro", "../astro").
+	PublishAsNetlifySite(
+		aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+			Site: aspire.StringPtr("<site-id>"),
+		}),
+		aspire.PublishAsNetlifySiteAuthToken(authToken))
+```
+
+Optional arguments are variadic option values (`aspire.PublishAsNetlifySite...`),
+and errors surface from `builder.Build()`.
+
+  </TabItem>
+</Tabs>
+
+Every argument is optional in all three, so `.publishAsNetlifySite()` and
+`.PublishAsNetlifySite()` work on their own.
+
+## What's exported
+
+| C# | TypeScript | Go |
+| --- | --- | --- |
+| `PublishAsNetlifySite(deployOptions?, authToken?)` | `publishAsNetlifySite({ deployOptions?, authToken? })` | `PublishAsNetlifySite(opts ...PublishAsNetlifySiteOption)` |
+| `PublishAsNetlifySite(string dir, authToken?)` | not exported; use `deployOptions: { dir }` | not exported; use `Dir` |
+| `WithNpmCommand(args)` | `withNpmCommand(args)` | `WithNpmCommand(args)` |
+| `WithNpmRunCommand(script)` | `withNpmRunCommand(script)` | `WithNpmRunCommand(script)` |
+| `NetlifyDeployOptions` | `NetlifyDeployOptions` interface (camelCase) | `NetlifyDeployOptions` struct (`*string` fields, plain `bool`s) |
+| `NetlifyDeploymentResource` | `NetlifyDeploymentResource` | `NetlifyDeploymentResource` |
+| `AddNetlifyDeployPipeline()` (obsolete) | `addNetlifyDeployPipeline()` (`@deprecated`) | not generated |
+
+The obsolete pipeline method is still exported to TypeScript so old AppHosts
+compile, but it does nothing. Delete the call.
+
+Not exported: the `Action<...>` callback overloads of `WithNpmCommand` and
+`WithNpmRunCommand`, and resource `Annotations` collections.
+
+## Setting up the bindings
+
+Both languages keep generated code in `.aspire/modules/` (gitignored by
+`aspire init`). `aspire.config.json` lists the packages to generate from. Add
+the Netlify package there by hand; `aspire add` doesn't find it (see
+[Install](/netlify-aspire-integration/guides/install/#add-the-package)).
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+C# AppHosts don't use generated bindings. They reference the package directly,
+with `#:package IEvangelist.Aspire.Hosting.Netlify@<version>` in `apphost.cs` or
+`dotnet add package IEvangelist.Aspire.Hosting.Netlify` in a project.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```json title="aspire.config.json"
+{
+  "appHost": { "path": "apphost.mts", "language": "typescript/nodejs" },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+Import from the generated module:
+
+```ts
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```json title="aspire.config.json"
+{
+  "appHost": { "path": "apphost.go", "language": "go" },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+  }
+}
+```
+
+The generated package is wired in through `go.mod`:
+
+```txt title="go.mod"
+module apphost
+
+go 1.26
+
+require apphost/modules/aspire v0.0.0
+
+replace apphost/modules/aspire => ./.aspire/modules
+```
+
+and imported as `"apphost/modules/aspire"`.
+
+  </TabItem>
+</Tabs>
+
+A package value can also be a path to a local `.csproj` instead of a version.
+The repo's samples do this to build against the source.
+
+## Regenerating
+
+```sh
+aspire restore   # regenerate .aspire/modules/ from aspire.config.json
+```
+
+If a method is missing or has an old signature, `aspire restore` fixes it. To
+see exactly what's exported, read `.aspire/modules/aspire.mts` or
+`.aspire/modules/aspire.go`.
+
+## See also
+
+- [Quickstart](/netlify-aspire-integration/guides/quickstart/) with C#, TypeScript, and Go tabs
+- [`samples/Quickstart.AppHost.TypeScript`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost.TypeScript)
+- [`samples/Quickstart.AppHost.Go`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/Quickstart.AppHost.Go)
+- [Aspire.dev: multi-language integration authoring](https://aspire.dev/extensibility/multi-language-integration-authoring/)

@@ -12,7 +12,7 @@ export default defineConfig({
     starlight({
       title: "Aspire.Hosting.Netlify",
       description:
-        "Deploy any JavaScript frontend to Netlify with three lines of C#. An Aspire integration with first-class deploy pipeline support and multi-language (TypeScript) AppHost compatibility.",
+        "Deploy any JavaScript frontend to Netlify with one line in your Aspire AppHost. Works with C#, TypeScript, and Go AppHosts.",
       logo: { src: "./src/assets/logo.svg", replacesTitle: false },
       favicon: "/favicon.svg",
       social: [
@@ -63,6 +63,8 @@ export default defineConfig({
         {
           label: "Release notes",
           items: [
+            { label: "17.0 upgrade", link: "/release-notes/17-0-upgrade/", attrs: { "data-icon": "arrow-up-circle" } },
+            { label: "13.4 upgrade", link: "/release-notes/13-4-upgrade/", attrs: { "data-icon": "arrow-up-circle" } },
             { label: "13.2 upgrade", link: "/release-notes/13-2-upgrade/", attrs: { "data-icon": "arrow-up-circle" } },
             { label: "Changelog", link: "/release-notes/changelog/", attrs: { "data-icon": "list" } },
           ],

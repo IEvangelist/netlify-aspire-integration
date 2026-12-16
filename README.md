@@ -7,11 +7,12 @@
 [![Publish NuGet Package](https://github.com/IEvangelist/netlify-aspire-integration/actions/workflows/publish-nuget.yml/badge.svg)](https://github.com/IEvangelist/netlify-aspire-integration/actions/workflows/publish-nuget.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Deploy any JavaScript frontend to Netlify with three lines of C#.**
+> **Deploy any JavaScript frontend to Netlify with one line in your Aspire AppHost.**
 >
-> A first-party-feeling [Aspire](https://aspire.dev) integration that turns
-> `aspire deploy` into a one-command Netlify deploy — for Angular, Astro, Next.js,
-> React, Svelte, Vue, and anything else `AddJavaScriptApp` understands.
+> An [Aspire](https://aspire.dev) integration that turns `aspire deploy` into a
+> Netlify deploy for Angular, Astro, Next.js, React, Svelte, Vue, or anything
+> else `AddJavaScriptApp` / `AddViteApp` can run. Works from C#, TypeScript, and
+> Go AppHosts.
 
 📚 **[Read the docs →](https://ievangelist.github.io/netlify-aspire-integration/)**
 
@@ -19,78 +20,116 @@
 
 ## Quickstart
 
+Requires the Aspire CLI 17 and Node.js 20+, plus the .NET 10 SDK for C#
+AppHosts or Go 1.26+ for Go AppHosts.
+
+Add the package by hand. `aspire add` can't find it yet
+(the CLI only finds `Aspire*` package IDs):
+
+**C#**
+
 ```sh
+aspire add javascript
 dotnet add package IEvangelist.Aspire.Hosting.Netlify
-dotnet add package Aspire.Hosting.JavaScript
-dotnet add package CommunityToolkit.Aspire.Hosting.JavaScript.Extensions
 ```
+
+In a single-file `apphost.cs`, use `#:package IEvangelist.Aspire.Hosting.Netlify@<version>` instead.
+
+**TypeScript**
+
+Add both packages to `aspire.config.json`, then run `aspire restore` to
+regenerate `.aspire/modules/`:
+
+```json
+"packages": {
+  "Aspire.Hosting.JavaScript": "17.0.2",
+  "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+}
+```
+
+**Go**
+
+Same as TypeScript: add those two entries to `aspire.config.json` and run
+`aspire restore`. The Go bindings land in `.aspire/modules/` and are imported
+as `apphost/modules/aspire`.
+
+Use the latest version from the NuGet badge above. Then, in C# (the
+[Quickstart](https://ievangelist.github.io/netlify-aspire-integration/guides/quickstart/)
+has the TypeScript and Go versions):
 
 ```csharp
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.Pipeline.AddNetlifyDeployPipeline();
-
-builder.AddJavaScriptApp("astro", "../astro")
-    .WithNpmRunCommand("build")
-    .PublishAsNetlifySite("dist");
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite();
 
 builder.Build().Run();
 ```
 
 ```sh
-aspire run     # boots the dev server alongside the dashboard
-aspire deploy  # builds and ships to Netlify
+aspire run     # dev server + dashboard
+aspire deploy  # build and ship to Netlify
 ```
 
-That's it. The pipeline finds the Netlify CLI (auto-installs if missing), resolves
-your auth token (parameter > `NETLIFY_AUTH_TOKEN` > interactive `ntl login`), and
-deploys the directory you point it at.
+On `aspire deploy` the pipeline installs the Netlify CLI if it's missing,
+resolves your token (`authToken` parameter > `NETLIFY_AUTH_TOKEN` > existing
+`ntl login`), installs dependencies with the app's package manager, runs its
+`build` script, and uploads the output. You get the live URL at the end.
 
-## Why this integration?
+Need options? Pass a `NetlifyDeployOptions`:
 
-- 🪄 **Pipeline-aware.** Hooks into Aspire's deploy pipeline, so `aspire deploy`
-  is the one command. No bespoke shell scripts, no hand-rolled GitHub Actions.
-- 🟦 **Multi-language.** Annotated with the
-  [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/)
-  so a TypeScript AppHost gets fully-typed `publishAsNetlifySite(...)`.
-- 🔐 **Secret-safe auth.** Tokens flow through `IResourceBuilder<ParameterResource>`;
-  Site IDs and tokens are redacted from logs.
-- 🌐 **Six framework demos.** Angular, Astro, Next.js, React, Svelte, and Vue
-  under [`samples/`](samples/).
-- 📦 **OIDC-published.** No long-lived NuGet API key — releases are published via
-  [Trusted Publishing](https://ievangelist.github.io/netlify-aspire-integration/guides/ci-cd/)
-  on every tagged release.
+```csharp
+builder.AddJavaScriptApp("angular", "../angular", "start")
+    .PublishAsNetlifySite(new NetlifyDeployOptions
+    {
+        Dir = "dist/angular/browser",   // only when it isn't the app's default
+        Site = "<your-site-id>",
+        Prod = true,
+    }, authToken);
+```
+
+Upgrading from 13.x? Delete `AddNetlifyDeployPipeline()` and
+`WithNpmRunCommand("build")`; see the
+[17.0 upgrade notes](https://ievangelist.github.io/netlify-aspire-integration/release-notes/17-0-upgrade/).
+
+## Features
+
+- One command. Each site gets `netlify-build-<app>` and `netlify-deploy-<app>`
+  steps in Aspire's pipeline; `aspire do netlify-deploy-<app>` ships just one.
+- Uses what your app already declares: npm, pnpm, yarn, or bun, its install
+  command, build script, and output folder.
+- TypeScript and Go AppHosts get a generated `publishAsNetlifySite(...)` via the
+  [Aspire Type System](https://aspire.dev/extensibility/multi-language-integration-authoring/).
+- Tokens flow through Aspire parameters; site IDs and tokens are redacted from logs.
+- Site IDs are remembered between deploys, and failures tell you what to fix.
+- Six framework demos under [`samples/`](samples/), published to NuGet.org via
+  OIDC Trusted Publishing.
 
 ## Documentation
 
-The full docs site lives at
-**<https://ievangelist.github.io/netlify-aspire-integration/>** and is
-self-updating: every push to `main` rebuilds it from the markdown under
-[`docs/`](docs/) and the C# XML doc comments under
-[`src/IEvangelist.Aspire.Hosting.Netlify/`](src/IEvangelist.Aspire.Hosting.Netlify/).
-
 | | |
 | --- | --- |
-| 🚀 [C# Quickstart](https://ievangelist.github.io/netlify-aspire-integration/guides/quickstart-csharp/) | Drop the integration into a fresh C# AppHost. |
-| 🟦 [TypeScript Quickstart](https://ievangelist.github.io/netlify-aspire-integration/guides/quickstart-typescript/) | Use the multi-language Aspire Type System surface. |
-| 🛠️ [Configuration](https://ievangelist.github.io/netlify-aspire-integration/guides/configuration/) | Every option on `NetlifyDeployOptions`. |
-| 🔐 [Authentication](https://ievangelist.github.io/netlify-aspire-integration/guides/auth/) | Token precedence, secrets, and `ntl login`. |
-| 🤖 [CI/CD](https://ievangelist.github.io/netlify-aspire-integration/guides/ci-cd/) | OIDC publishing, Aspire Deploy, GitHub Actions. |
-| 📚 [API reference](https://ievangelist.github.io/netlify-aspire-integration/api/) | Auto-generated from XML doc comments. |
+| 🚀 [Quickstart](https://ievangelist.github.io/netlify-aspire-integration/guides/quickstart/) | First deploy from C#, TypeScript, or Go. |
+| 🛠️ [Configuration](https://ievangelist.github.io/netlify-aspire-integration/guides/configuration/) | Every option, site ID and token resolution. |
+| 🔁 [Deploy pipeline](https://ievangelist.github.io/netlify-aspire-integration/guides/pipeline/) | The step graph and adding your own steps. |
+| 🔐 [Authentication](https://ievangelist.github.io/netlify-aspire-integration/guides/auth/) | Tokens, secrets, and `ntl login`. |
+| 🤖 [CI/CD](https://ievangelist.github.io/netlify-aspire-integration/guides/ci-cd/) | Deploying from GitHub Actions. |
+| 🩺 [Troubleshooting](https://ievangelist.github.io/netlify-aspire-integration/guides/troubleshooting/) | What each error message means. |
+| 📚 [API reference](https://ievangelist.github.io/netlify-aspire-integration/api/) | Generated from XML doc comments. |
 
 ## Samples
 
-Six framework demos plus two quickstarts live under [`samples/`](samples/). Each
-sample has its own README:
-
 ```sh
-# Single-site quickstart (Astro + directory-only overload).
+# Single Astro site, one per AppHost language
 aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
+aspire run --apphost samples/Quickstart.AppHost.TypeScript/apphost.mts
+aspire run --apphost samples/Quickstart.AppHost.Go/apphost.go
 
-# Six-framework demo.
+# Six frameworks in one AppHost
 aspire run --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
 
+See [`samples/README.md`](samples/README.md) for what each one shows.
 ## Contributing
 
 Issues and PRs welcome on [GitHub](https://github.com/IEvangelist/netlify-aspire-integration).
@@ -101,7 +140,7 @@ in [`samples/`](samples/), and docs in [`docs/`](docs/).
 
 ```sh
 dotnet build      # build everything
-dotnet test       # run the test suite (50+ tests)
+dotnet test       # run the test suite
 aspire run        # launch the AllFrameworks demo
 ```
 

@@ -6,66 +6,160 @@ description: Wire up a Next.js static export for Netlify deploys via Aspire.Host
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The Next.js sample under [`samples/next`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/next)
-uses Next's static export (`output: 'export'` in `next.config.js`). `npm run build`
-writes a fully static bundle to `out/`.
+uses a static export. With `output: 'export'` in `next.config.ts`, `npm run build`
+writes a static site to `out/`, so set `Dir = "out"`.
 
 ## AppHost wiring
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
 builder.AddJavaScriptApp("next", "../next")
     .WithHttpEndpoint(targetPort: 3000, env: "PORT")
-    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
-        deployOptions: new NetlifyDeployOptions
+        new NetlifyDeployOptions
         {
             Dir = "out",
-            NoBuild = true,
-            Site = "<your-site-id>"
+            Site = "<your-site-id>",
         },
-        authToken: authToken);
+        authToken);
+
+builder.Build().Run();
 ```
 
   </TabItem>
   <TabItem label="TypeScript">
 
-```ts
-builder
-  .addJavaScriptApp("next", "../next")
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("next", "../next")
   .withHttpEndpoint({ targetPort: 3000, env: "PORT" })
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite(
-    {
+  .publishAsNetlifySite({
+    deployOptions: {
       dir: "out",
-      noBuild: true,
       site: "<your-site-id>",
     },
-    { authToken },
-  );
+    authToken,
+  });
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	authToken := builder.AddParameterFromConfiguration(
+		"netlify-token", "NETLIFY_AUTH_TOKEN",
+		aspire.AddParameterFromConfigurationSecret(true))
+
+	builder.AddJavaScriptApp("next", "../next").
+		WithHttpEndpoint(aspire.HttpEndpointTargetPort(3000), aspire.HttpEndpointEnv("PORT")).
+		PublishAsNetlifySite(
+			aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+				Dir:  aspire.StringPtr("out"),
+				Site: aspire.StringPtr("<your-site-id>"),
+			}),
+			aspire.PublishAsNetlifySiteAuthToken(authToken))
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
 ```
 
   </TabItem>
 </Tabs>
 
+Each tab is a complete AppHost. Package setup for each language is in
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
+
+On `aspire deploy` the pipeline runs `npm ci` and `npm run build` for you, then
+uploads `out`. `Site` and `authToken` are optional; leave them out locally and
+you'll be prompted for the site and logged in through the Netlify CLI.
+
 :::caution
-Server-rendered Next routes aren't supported by this directory-deploy flow.
-If you need ISR or middleware, use Netlify's official Next adapter instead of
-`output: 'export'`.
+This is a static deploy. Server-rendered routes, ISR, and middleware need a
+server, so they won't work with `output: 'export'`. Use Netlify's Next.js
+runtime for those.
 :::
 
-## Build & deploy locally
+Forget `output: 'export'` and the build writes `.next/` instead of `out/`,
+and the deploy step fails with `Build output 'out' not found`.
+
+## Deploy it
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+The repo's C# sample wires up all six frameworks. From the repo root:
 
 ```sh
-cd samples/next
-npm ci
-npm run build
-cd ../..
 aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
 
+That deploys every site. To ship just this one:
+
+```sh
+aspire do netlify-deploy-next --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+```
+
+In your own AppHost, run the same commands from its folder without `--apphost`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+From the folder with `apphost.mts`:
+
+```sh
+aspire deploy                   # every site in the AppHost
+aspire do netlify-deploy-next   # just this one
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+From the folder with `apphost.go`:
+
+```sh
+aspire deploy                   # every site in the AppHost
+aspire do netlify-deploy-next   # just this one
+```
+
+  </TabItem>
+</Tabs>
+
 ## See also
 
-- [Next.js static export docs](https://nextjs.org/docs/app/building-your-application/deploying/static-exports)
+- [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports)
 - [Configuration](/netlify-aspire-integration/guides/configuration/)
