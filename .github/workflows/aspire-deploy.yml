@@ -110,62 +110,6 @@ jobs:
           samples/svelte/package-lock.json
           samples/vue/package-lock.json
     
-    - name: Install Netlify CLI globally
-      run: |
-        npm install -g netlify-cli
-        echo "Netlify CLI installed at:"
-        which netlify || which ntl || echo "netlify not found in PATH"
-        echo "npm global bin location:"
-        npm config get prefix
-      shell: bash
-    
-    - name: Install dependencies and build all frontend apps
-      run: |
-        # Build Angular app
-        echo "Building Angular app..."
-        cd samples/angular
-        npm ci
-        npm run build
-        cd ../..
-        
-        # Build Astro app
-        echo "Building Astro app..."
-        cd samples/astro
-        npm ci
-        npm run build
-        cd ../..
-        
-        # Build Next.js app
-        echo "Building Next.js app..."
-        cd samples/next
-        npm ci
-        npm run build
-        cd ../..
-        
-        # Build React app
-        echo "Building React app..."
-        cd samples/react
-        npm ci
-        npm run build
-        cd ../..
-        
-        # Build Svelte app
-        echo "Building Svelte app..."
-        cd samples/svelte
-        npm ci
-        npm run build
-        cd ../..
-        
-        # Build Vue app
-        echo "Building Vue app..."
-        cd samples/vue
-        npm ci
-        npm run build
-        cd ../..
-        
-        echo "All frontend apps built successfully!"
-      shell: bash
-      
     - name: Run Aspire Deploy
       id: aspire-deploy
       env:
@@ -175,7 +119,7 @@ jobs:
         NO_COLOR: 1
         TERM: dumb
       run: |
-        # Ensure netlify-cli is in PATH after installation
+        # The pipeline installs dependencies, builds each site, and installs netlify-cli if needed.
         export PATH="$HOME/.npm-global/bin:/usr/local/bin:$PATH"
         
         # Run aspire deploy from root (it will discover the AppHost)
@@ -201,32 +145,11 @@ jobs:
           exit 0
         fi
         
-        # Extract URLs using a simpler approach. The library emits step headers like
-        # "🚀 Deploy to Netlify — angular" followed by completion messages containing
-        # "—URL: https://..." and "—Logs: https://...". See
-        # src/IEvangelist.Aspire.Hosting.Netlify/Pipelines/NetlifyDeploymentPipelineSteps.cs:GetDeploymentCompletionMessage.
-        grep -E "🚀 Deploy to Netlify —|—URL:" deploy.log | \
-        awk '
-          /🚀 Deploy to Netlify —/ {
-            # Extract app name after the em-dash separator.
-            match($0, /— ([a-z][a-z0-9-]*)/, arr)
-            app = arr[1]
-            # Capitalize first letter
-            if (app != "") {
-              app = toupper(substr(app, 1, 1)) substr(app, 2)
-            }
-          }
-          /—URL:/ {
-            # Extract the deploy URL.
-            match($0, /https:\/\/[^[:space:]]+/, arr)
-            url = arr[0]
-            if (app != "" && url != "") {
-              print "- **" app "**: " url
-              app = ""
-              url = ""
-            }
-          }
-        ' >> urls.md
+        # Each site's deploy step reports "(netlify-deploy-<app>) ✓ Live at <url>".
+        # See src/IEvangelist.Aspire.Hosting.Netlify/Pipelines/NetlifyDeploymentPipelineSteps.cs:DeployAsync.
+        grep -E "\(netlify-deploy-[a-z0-9-]+\).*Live at https://" deploy.log | \
+        sed -E 's/.*\(netlify-deploy-([a-z0-9-]+)\).*Live at (https:\/\/[^[:space:]]+).*/- **\1**: \2/' | \
+        sort -u >> urls.md
         
         # Display the extracted URLs
         echo "Extracted URLs:"

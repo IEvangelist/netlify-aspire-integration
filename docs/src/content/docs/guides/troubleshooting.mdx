@@ -1,0 +1,205 @@
+---
+title: Troubleshooting
+description: Common failure messages from the Netlify deploy pipeline and how to fix them.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Every failure shows the step name and a one-line reason. Find the message below.
+Run `aspire deploy --list-steps` if you're not sure which step is which.
+
+## `No Netlify site for '<app>'...`
+
+```txt
+No Netlify site for 'web'. Set Site or CreateSite in NetlifyDeployOptions, set NETLIFY_SITE_ID, or run 'ntl link' in the app directory.
+```
+
+The deploy step couldn't find a site ID and couldn't prompt for one (usually
+because it's running in CI). Pick one:
+
+- Set `Site = "<site-id>"` in `NetlifyDeployOptions`.
+- Run `ntl link` in the app folder so `.netlify/state.json` exists.
+- Set `CreateSite = "my-site"` to create it on the first deploy.
+- Set `NETLIFY_SITE_ID` (single-site AppHosts only).
+
+Setting `Site` looks like this:
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+.PublishAsNetlifySite(new NetlifyDeployOptions { Site = "<site-id>" })
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+.publishAsNetlifySite({ deployOptions: { site: "<site-id>" } })
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+PublishAsNetlifySite(aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+	Site: aspire.StringPtr("<site-id>"),
+}))
+```
+
+  </TabItem>
+</Tabs>
+
+The full order is in [Site ID resolution](/netlify-aspire-integration/guides/configuration/#site-id-resolution).
+
+## `Build output '<dir>' not found...`
+
+```txt
+Build output 'dist' not found in /src/web. Set Dir in NetlifyDeployOptions.
+```
+
+The build ran (or was skipped) but nothing landed where the deploy step looked.
+Either:
+
+- your framework writes somewhere else. Set `Dir`: Angular uses
+  `dist/<project>/browser`, a Next.js static export uses `out`, SvelteKit's
+  static adapter uses `build`.
+- you set `NoBuild = true` and nothing built the folder first.
+
+## `No Netlify auth token for ...`
+
+```txt
+No Netlify auth token for web. Set NETLIFY_AUTH_TOKEN or pass authToken to PublishAsNetlifySite.
+```
+
+You're in CI and no token was found, so the pipeline won't try an interactive
+login. Set `NETLIFY_AUTH_TOKEN` on the job, or pass an `authToken` parameter.
+See [Authentication](/netlify-aspire-integration/guides/auth/).
+
+## `Netlify deploy failed (exit code 1): Unauthorized...`
+
+The token was found but Netlify rejected it, or it can't see that site.
+
+- Check the token hasn't expired or been revoked. Create a new one at
+  [app.netlify.com/user/applications](https://app.netlify.com/user/applications#personal-access-tokens).
+- Check the token's account has access to the site ID you're deploying to.
+- If both an `authToken` parameter and `NETLIFY_AUTH_TOKEN` are set, the
+  parameter wins (you'll see a warning). Make sure it's the one you expect.
+
+## `Netlify CLI installed, but 'ntl' isn't runnable...`
+
+```txt
+Netlify CLI installed, but 'ntl' isn't runnable. Add npm's global bin directory to PATH.
+```
+
+`npm install -g netlify-cli` worked but `ntl` still can't be found, usually
+because of a custom npm prefix. Put npm's global bin folder on `PATH` before
+running Aspire:
+
+```sh
+export PATH="$(npm config get prefix)/bin:$PATH"   # macOS / Linux
+aspire deploy
+```
+
+On Windows the folder is `npm config get prefix` itself (no `bin`). Or skip the
+install entirely with `npm install -g netlify-cli` ahead of time.
+
+## `'npm run build' failed (exit code N)`
+
+Your app's build failed. The error output is printed under the step (npm
+warnings are filtered). Reproduce it with `aspire do netlify-build-<app>`, or
+run the same command in the app folder.
+
+## The site serves an old build
+
+Check you haven't set `NoBuild = true`. With it set, the pipeline uploads
+whatever is already in `Dir` without rebuilding.
+
+## Deploy keeps asking for a site ID
+
+The ID you enter is saved in Aspire's deployment state for that environment.
+If you're prompted every time, the state isn't being kept: you're switching
+environments, deleting `~/.aspire/deployments/`, or (in CI) not caching it. Set
+`Site` to stop relying on state.
+
+## Language-specific problems
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+**`PublishAsNetlifySite` doesn't exist.** The package isn't referenced. Check
+for `#:package IEvangelist.Aspire.Hosting.Netlify@<version>` in `apphost.cs` or
+a `PackageReference` in the `.csproj`. The extension methods live in the
+`Aspire.Hosting` namespace, which AppHosts import by default.
+
+**`aspire add` can't find the Netlify package.** Expected:
+the CLI only searches `Aspire*` package IDs. Use `#:package` or
+`dotnet add package` instead.
+
+**`AddNetlifyDeployPipeline()` is obsolete.** Delete the call.
+`PublishAsNetlifySite` registers the steps itself.
+
+**`'ILogger' does not contain a definition for 'LogInformation'`** in a custom pipeline step. Add
+`using Microsoft.Extensions.Logging;`.
+
+**ASPIRE012 warning.** Your project still uses `Aspire.AppHost.Sdk`. Switch to
+`Microsoft.NET.Sdk` with an `Aspire.Hosting.AppHost` package reference; see
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+**`publishAsNetlifySite` is missing from `aspire.mjs`.** The generated SDK is
+stale or the package isn't listed. Check that `aspire.config.json` has
+`"IEvangelist.Aspire.Hosting.Netlify"` under `packages` and that
+`Aspire.Hosting.JavaScript` is 17.0.2, then run:
+
+```sh
+aspire restore
+```
+
+**`'dir' does not exist in type 'PublishAsNetlifySiteOptions'`** (or `site`, `prod`, ...).
+Options moved under `deployOptions` in 17.0:
+`.publishAsNetlifySite({ deployOptions: { dir: "out" }, authToken })`.
+
+**`addNetlifyDeployPipeline` is deprecated.** Delete the call. It does nothing.
+
+**Running `apphost.mts` with `node` or `tsx` fails.** Start it with
+`aspire run` or `aspire deploy`; the SDK connects to an AppHost server that the
+CLI starts.
+
+  </TabItem>
+  <TabItem label="Go">
+
+**`PublishAsNetlifySite` is undefined.** The generated package is stale or the
+integration isn't listed. Check that `aspire.config.json` has
+`"IEvangelist.Aspire.Hosting.Netlify"` under `packages`, then run:
+
+```sh
+aspire restore
+```
+
+**`AddNetlifyDeployPipeline` is undefined.** The Go SDK doesn't generate
+obsolete methods. Delete the call; it isn't needed.
+
+**`cannot use "out" (untyped string constant) as *string value`.** String
+fields on `NetlifyDeployOptions` are pointers. Use `aspire.StringPtr("out")`.
+
+**`REMOTE_APP_HOST_SOCKET_PATH environment variable not set`.** You ran
+`go run .` directly. Use `aspire run` or `aspire deploy`.
+
+**`builder.Build()` returns an error mentioning a Netlify call.** Errors from
+`Add...`/`With...`/`PublishAsNetlifySite` calls are collected and reported at
+`Build()`. Print it with `aspire.FormatError(err)` to see which call failed.
+
+  </TabItem>
+</Tabs>
+
+## Where state lives
+
+```txt
+~/.aspire/deployments/<apphost-hash>/<environment>.json
+```
+
+Saved site IDs live here, one section per site. Cache this folder in CI to keep
+them between runs.

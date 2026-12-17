@@ -135,37 +135,59 @@ public static partial class JavaScriptHostingExtensions
     }
 
     /// <summary>
-    /// Configures the JavaScript app for deployment to Netlify using the Netlify CLI.
-    /// Use together with <see cref="NetlifyDistributedApplicationPipelineExtensions.AddNetlifyDeployPipeline"/>.
-    /// When that pipeline is added and this method is applied, the app is deployed with the provided options.
+    /// Deploys the JavaScript app to Netlify when you run <c>aspire deploy</c>.
     /// </summary>
     /// <param name="builder">The JavaScript app resource builder.</param>
-    /// <param name="deployOptions">The Netlify deployment options.</param>
+    /// <param name="deployOptions">
+    /// Optional Netlify deployment options. When omitted, the app is built with its package manager's
+    /// build script and its build output directory is deployed as a draft (preview) deploy.
+    /// </param>
     /// <param name="authToken">An optional parameter resource containing the Netlify authentication token.</param>
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if the Netlify CLI is not installed or not found in PATH.</exception>
+    /// <remarks>
+    /// <para>
+    /// This registers the following pipeline steps, all required by <c>deploy</c>:
+    /// </para>
+    /// <list type="bullet">
+    /// <item><c>netlify-cli</c>: ensures the Netlify CLI is installed (shared by all sites).</item>
+    /// <item><c>netlify-auth</c>: resolves the auth token, or runs <c>ntl login</c> once (shared by all sites).</item>
+    /// <item><c>netlify-build-{name}</c>: installs dependencies, runs any <c>WithNpmCommand</c>/<c>WithNpmRunCommand</c>
+    /// commands, then the app's build script. Skip the build script with <see cref="NetlifyDeployOptions.NoBuild"/>.</item>
+    /// <item><c>netlify-deploy-{name}</c>: resolves the site ID and uploads the build output.</item>
+    /// </list>
+    /// <para>
+    /// Run a single site's steps with <c>aspire do netlify-deploy-{name}</c>.
+    /// </para>
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// builder.AddViteApp("web", "../web")
+    ///     .PublishAsNetlifySite();
+    /// </code>
+    /// </example>
     [AspireExport(MethodName = "publishAsNetlifySite")]
     public static IResourceBuilder<JavaScriptAppResource> PublishAsNetlifySite(
         this IResourceBuilder<JavaScriptAppResource> builder,
-        NetlifyDeployOptions deployOptions,
+        NetlifyDeployOptions? deployOptions = null,
         IResourceBuilder<ParameterResource>? authToken = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(deployOptions);
 
         if (builder.ApplicationBuilder.ExecutionContext.IsPublishMode)
         {
-            var deployerName = $"{builder.Resource.Name}-netlify-deploy";
+            var appName = builder.Resource.Name;
+            var deployerName = $"{appName}-netlify-deploy";
 
             var deployment = new NetlifyDeploymentResource(
                 deployerName,
                 builder.Resource,
-                deployOptions,
+                deployOptions ?? new NetlifyDeployOptions(),
                 authToken);
 
             _ = builder.ApplicationBuilder.AddResource(deployment)
                 .WithParentRelationship(builder.Resource)
-                .ExcludeFromManifest();
+                .ExcludeFromManifest()
+                .WithPipelineStepFactory(NetlifyDeploymentPipelineSteps.CreateSteps);
 
             builder.WithAnnotation(new NetlifyDeploymentAnnotation(deployment));
         }
@@ -185,23 +207,16 @@ public static partial class JavaScriptHostingExtensions
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
     /// <remarks>
     /// <para>
-    /// This is a convenience overload for the most common scenario: the JavaScript app produces a static
-    /// build output and you want Netlify to upload it as-is. It forwards to
-    /// <see cref="PublishAsNetlifySite(IResourceBuilder{JavaScriptAppResource}, NetlifyDeployOptions, IResourceBuilder{ParameterResource})"/>
-    /// with <c>NoBuild = true</c> and <c>Dir = dir</c>. For full control over deployment options
-    /// (site, alias, message, prod, environment-context, etc.), use that overload directly.
-    /// </para>
-    /// <para>
-    /// Pair with <see cref="WithNpmRunCommand(IResourceBuilder{JavaScriptAppResource}, string)"/>
-    /// (e.g., <c>WithNpmRunCommand("build")</c>) to ensure the prebuilt directory exists before
-    /// deployment runs in the pipeline.
+    /// Shorthand for
+    /// <see cref="PublishAsNetlifySite(IResourceBuilder{JavaScriptAppResource}, NetlifyDeployOptions?, IResourceBuilder{ParameterResource}?)"/>
+    /// with <c>Dir = dir</c>. Use it when the build output isn't the app's default (for example Angular's
+    /// <c>dist/app/browser</c>). The app is still built by its build script before deploying.
     /// </para>
     /// </remarks>
     /// <example>
     /// <code>
-    /// builder.AddJavaScriptApp("astro-site", "../astro")
-    ///     .WithNpmRunCommand("build")
-    ///     .PublishAsNetlifySite("dist");
+    /// builder.AddJavaScriptApp("angular", "../angular", "start")
+    ///     .PublishAsNetlifySite("dist/angular/browser");
     /// </code>
     /// </example>
     [AspireExportIgnore]
@@ -213,12 +228,6 @@ public static partial class JavaScriptHostingExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(dir);
 
-        return builder.PublishAsNetlifySite(
-            new NetlifyDeployOptions
-            {
-                Dir = dir,
-                NoBuild = true,
-            },
-            authToken);
+        return builder.PublishAsNetlifySite(new NetlifyDeployOptions { Dir = dir }, authToken);
     }
 }

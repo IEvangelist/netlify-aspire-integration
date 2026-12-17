@@ -1,0 +1,233 @@
+---
+title: Configuration
+description: Every option on NetlifyDeployOptions, how the site ID and auth token are resolved, and what the build step does.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Most apps need no configuration at all. When you do need options, pass a
+`NetlifyDeployOptions`. Every property is optional.
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+builder.AddJavaScriptApp("angular", "../angular", "start")
+    .PublishAsNetlifySite(new NetlifyDeployOptions
+    {
+        Dir = "dist/angular/browser",
+        Site = "<your-site-id>",
+        Prod = true,
+    });
+```
+
+Properties are PascalCase. There's also a shorthand for when you only need to
+set the folder: `PublishAsNetlifySite("dist/angular/browser")`. It's C#-only.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+await builder.addJavaScriptApp("angular", "../angular", { runScriptName: "start" })
+  .publishAsNetlifySite({
+    deployOptions: {
+      dir: "dist/angular/browser",
+      site: "<your-site-id>",
+      prod: true,
+    },
+  });
+```
+
+Options go under `deployOptions` and are camelCase (`dir`, `createSite`,
+`skipFunctionsCache`). The auth token goes next to it as `authToken`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+builder.AddJavaScriptApp("angular", "../angular", aspire.AddJavaScriptAppRunScriptName("start")).
+	PublishAsNetlifySite(
+		aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+			Dir:  aspire.StringPtr("dist/angular/browser"),
+			Site: aspire.StringPtr("<your-site-id>"),
+			Prod: true,
+		}))
+```
+
+Field names are PascalCase. String fields are `*string`, so wrap values in
+`aspire.StringPtr(...)`; booleans are plain `bool`. The auth token is a
+separate option, `aspire.PublishAsNetlifySiteAuthToken(token)`.
+
+  </TabItem>
+</Tabs>
+
+The tables below use the C# names. TypeScript uses the camelCase form of each
+(`Dir` → `dir`, `ProdIfUnlocked` → `prodIfUnlocked`); Go uses the same
+PascalCase names.
+
+## Options
+
+### Build and output
+
+| Property | What it does |
+| --- | --- |
+| `Dir` | Folder to upload, relative to the app. Defaults to the JavaScript app's build output (`dist` for Vite and `AddJavaScriptApp`). Set it when your framework writes elsewhere, like Angular (`dist/<project>/browser`) or a Next.js static export (`out`). |
+| `NoBuild` | Skip install and the app's build script in the `netlify-build-<app>` step. Use it when the output is already built, for example by an earlier CI step. Commands you added with `WithNpmCommand`/`WithNpmRunCommand` still run (with an install first). |
+| `Functions` | Netlify Functions folder to deploy (`--functions`). |
+| `SkipFunctionsCache` | Rebundle functions instead of reusing a previous build's (`--skip-functions-cache`). |
+| `Filter` | Monorepo app name to run in (`--filter`). |
+
+### Site
+
+| Property | What it does |
+| --- | --- |
+| `Site` | Netlify site (project) ID or name. Prefer the ID; it survives renames. Redacted in logs. |
+| `CreateSite` | Create a site with this name on the first deploy. The new ID is saved, so later deploys reuse it. |
+| `Team` | Team slug for `CreateSite` when you belong to more than one team. |
+
+### Deploy type
+
+| Property | What it does |
+| --- | --- |
+| `Prod` | Production deploy (`--prod`). Without it you get a draft preview. |
+| `ProdIfUnlocked` | Production if the site isn't locked, otherwise a draft. |
+| `Alias` | Deploy subdomain prefix for predictable preview URLs (max 37 chars). |
+| `Context` | Deploy context for build environment variables, e.g. `deploy-preview` or `branch:staging`. |
+| `Message` | Deploy log message. Defaults to `aspire deploy <UTC timestamp>`. |
+| `Timeout` | How long to wait for the deploy to finish. |
+| `Trigger` | Trigger a build on Netlify instead of uploading local files. |
+
+### Auth and diagnostics
+
+| Property | What it does |
+| --- | --- |
+| `Auth` | Netlify token. Lowest priority; prefer the `authToken` parameter or `NETLIFY_AUTH_TOKEN`. Never hard-code a real token. |
+| `Debug` | Pass `--debug` to the Netlify CLI. |
+| `Open` | Open the site in a browser when done. Interactive runs only. |
+| `Json` | Has no effect. JSON output is always requested so the pipeline can report the URL. |
+
+The Netlify CLI is always called with `--no-build` because Aspire has already
+built the app.
+
+## How the build works
+
+The `netlify-build-<app>` step reuses what the JavaScript app already knows:
+
+1. **Install** with the app's package manager and install command, e.g. `npm ci`
+   when there's a lockfile, `npm install` otherwise, or `pnpm install` after
+   `WithPnpm()`.
+2. **Extra commands** added with `WithNpmCommand(...)` / `WithNpmRunCommand(...)`,
+   in the order you added them.
+3. **Build script**, `build` by default.
+
+`NoBuild = true` drops step 3. If you have no extra commands either, nothing
+runs (not even the install): the step reports "Build skipped" and the deploy
+uploads whatever is already in `Dir`.
+
+`WithNpmCommand` and `WithNpmRunCommand` are for extra work like codegen or
+linting. You don't need `WithNpmRunCommand("build")`; if it's there, it isn't
+run twice. These commands also run before the app starts during `aspire run`.
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+builder.AddViteApp("web", "../web")
+    .WithPnpm()
+    .WithNpmRunCommand("generate:api")   // runs before `pnpm run build`
+    .PublishAsNetlifySite();
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+await builder.addViteApp("web", "../web")
+  .withPnpm()
+  .withNpmRunCommand("generate:api")   // runs before `pnpm run build`
+  .publishAsNetlifySite();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+builder.AddViteApp("web", "../web").
+	WithPnpm().
+	WithNpmRunCommand("generate:api"). // runs before `pnpm run build`
+	PublishAsNetlifySite()
+```
+
+  </TabItem>
+</Tabs>
+
+To skip the build because CI already produced the output:
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite(new NetlifyDeployOptions { NoBuild = true });
+```
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite({ deployOptions: { noBuild: true } });
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+builder.AddViteApp("web", "../web").
+	PublishAsNetlifySite(
+		aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{NoBuild: true}))
+```
+
+  </TabItem>
+</Tabs>
+
+## Site ID resolution
+
+Each site's deploy step uses the first of these that has a value:
+
+1. `NetlifyDeployOptions.Site`
+2. The ID saved in Aspire's deployment state from an earlier deploy
+3. `.netlify/state.json` in the app folder (written by `ntl link`)
+4. `CreateSite`: creates the site once and saves its ID
+5. The `NETLIFY_SITE_ID` environment variable
+6. An interactive prompt (local, interactive runs only)
+
+If none of them apply, the step fails with
+`No Netlify site for '<app>'...`. In CI, set `Site`, `NETLIFY_SITE_ID`, or
+restore the deployment state from a cache.
+
+`NETLIFY_SITE_ID` applies to every site that doesn't resolve earlier, so it's
+only useful with a single site. For multiple sites, set `Site` on each one.
+
+## Auth token resolution
+
+For each site:
+
+1. The `authToken` parameter passed to `PublishAsNetlifySite`
+2. The `NETLIFY_AUTH_TOKEN` environment variable
+3. `NetlifyDeployOptions.Auth`
+
+If any site still has no token, the pipeline reuses an existing `ntl login`
+session, or runs `ntl login` once. In CI it fails instead and tells you to set
+`NETLIFY_AUTH_TOKEN`. More in [Authentication](/netlify-aspire-integration/guides/auth/).
+
+## Logging
+
+`Site`, `Auth`, and `Team` values are redacted in pipeline output, including
+the debug-level log of the `ntl deploy` command line.
+
+## See also
+
+- [Deploy pipeline](/netlify-aspire-integration/guides/pipeline/)
+- [Authentication](/netlify-aspire-integration/guides/auth/)
+- [Frameworks](/netlify-aspire-integration/frameworks/angular/) for per-framework `Dir` values

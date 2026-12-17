@@ -47,7 +47,8 @@ public sealed class NetlifyDeployOptions
     public string? Functions { get; set; }
 
     /// <summary>
-    /// Output deployment data as JSON.
+    /// Output deployment data as JSON. The deploy pipeline always requests JSON output so it can report
+    /// the deploy URL; this property has no additional effect.
     /// </summary>
     public bool Json { get; set; }
 
@@ -57,7 +58,9 @@ public sealed class NetlifyDeployOptions
     public string? Message { get; set; }
 
     /// <summary>
-    /// Do not run build command before deploying. Only use this if you have no need for a build or your project has already been built.
+    /// Skip the app's build script in the <c>netlify-build-{name}</c> pipeline step. Use this when the
+    /// output directory is already built. Commands added with <c>WithNpmCommand</c> or <c>WithNpmRunCommand</c>
+    /// still run. The Netlify CLI is always invoked with <c>--no-build</c> because Aspire builds the app.
     /// </summary>
     public bool NoBuild { get; set; }
 
@@ -111,14 +114,21 @@ public sealed class NetlifyDeployOptions
     /// </summary>
     public bool Trigger { get; set; }
 
-    internal CliArgs ToArguments()
+    internal CliArgs ToArguments(string? dir = null, string? auth = null, string? site = null)
     {
         List<string> args = ["deploy"];
         List<string> redactedArgs = ["deploy"];
 
-        // Add directory
-        args.AddRange(["--dir", Dir ?? "./dist"]);
-        redactedArgs.AddRange(["--dir", Dir ?? "./dist"]);
+        var effectiveDir = dir ?? Dir ?? "./dist";
+        var effectiveAuth = auth ?? Auth;
+        var effectiveSite = site ?? Site;
+
+        args.AddRange(["--dir", effectiveDir]);
+        redactedArgs.AddRange(["--dir", effectiveDir]);
+
+        // Aspire builds the app in the netlify-build step, and parses JSON output for the deploy URL.
+        args.AddRange(["--no-build", "--json"]);
+        redactedArgs.AddRange(["--no-build", "--json"]);
 
         // Add all option flags
         if (!string.IsNullOrWhiteSpace(Alias))
@@ -151,24 +161,12 @@ public sealed class NetlifyDeployOptions
             redactedArgs.AddRange(["--functions", Functions]);
         }
 
-        if (Json is true)
-        {
-            args.Add("--json");
-            redactedArgs.Add("--json");
-        }
-
         var deployMessage = string.IsNullOrWhiteSpace(Message)
-            ? $"'aspire deploy {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss} UTC'"
+            ? $"aspire deploy {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss} UTC"
             : Message;
 
         args.AddRange(["--message", deployMessage]);
         redactedArgs.AddRange(["--message", deployMessage]);
-
-        if (NoBuild is true)
-        {
-            args.Add("--no-build");
-            redactedArgs.Add("--no-build");
-        }
 
         if (Open is true)
         {
@@ -188,10 +186,10 @@ public sealed class NetlifyDeployOptions
             redactedArgs.Add("--debug");
         }
 
-        if (!string.IsNullOrWhiteSpace(Auth))
+        if (!string.IsNullOrWhiteSpace(effectiveAuth))
         {
-            args.AddRange(["--auth", Auth]);
-            redactedArgs.AddRange(["--auth", Redact(Auth)]);
+            args.AddRange(["--auth", effectiveAuth]);
+            redactedArgs.AddRange(["--auth", Redact(effectiveAuth)]);
         }
 
         if (Prod is true)
@@ -200,10 +198,10 @@ public sealed class NetlifyDeployOptions
             redactedArgs.Add("--prod");
         }
 
-        if (!string.IsNullOrWhiteSpace(Site))
+        if (!string.IsNullOrWhiteSpace(effectiveSite))
         {
-            args.AddRange(["--site", Site]);
-            redactedArgs.AddRange(["--site", Redact(Site)]);
+            args.AddRange(["--site", effectiveSite]);
+            redactedArgs.AddRange(["--site", Redact(effectiveSite)]);
         }
 
         if (SkipFunctionsCache is true)

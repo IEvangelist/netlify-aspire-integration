@@ -256,8 +256,8 @@ public class NetlifyDeploymentExtensionTests
         var deployment = Assert.Single(appModel.Resources.OfType<NetlifyDeploymentResource>());
         Assert.Equal("test-app-netlify-deploy", deployment.Name);
         Assert.Equal("dist", deployment.BuildDirectory);
-        Assert.True(deployment.Options.NoBuild,
-            "Directory overload should set NoBuild = true (the JS app is built separately).");
+        Assert.False(deployment.Options.NoBuild,
+            "Directory overload should let the pipeline build the app with its build script.");
     }
 
     [Fact]

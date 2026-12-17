@@ -1,39 +1,50 @@
 # AllFrameworks.AppHost
 
-A single Aspire AppHost that boots and deploys six frontend frameworks side by side:
-Angular, Astro, Next.js, React, Svelte, and Vue. Each is wired up with
-[`PublishAsNetlifySite`](../../src/IEvangelist.Aspire.Hosting.Netlify/Extensions/JavaScriptHostingExtensions.cs)
-using the full `NetlifyDeployOptions` form so the corresponding Netlify `Site` IDs
-stay explicit.
+One AppHost that runs and deploys six frontends side by side: Angular, Astro,
+Next.js, React, Svelte, and Vue. Each `PublishAsNetlifySite(...)` call sets an
+explicit `Site` ID, and only Angular and Next.js set `Dir` because their output
+isn't the default `dist`.
 
-## Run locally
+```csharp
+builder.AddJavaScriptApp("angular", "../angular", "start")
+    .WithHttpEndpoint(targetPort: 4200, env: "PORT")
+    .PublishAsNetlifySite(
+        new NetlifyDeployOptions
+        {
+            Dir = "dist/angular/browser",
+            Site = "<site-id>"
+        },
+        authToken);
+```
+
+The site IDs in [`AppHost.cs`](AppHost.cs) belong to the repo's own Netlify
+account. Replace them with yours (or remove `Site` and you'll be prompted)
+before deploying.
+
+## Run
 
 ```sh
 aspire run --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
 
-This launches all six dev servers alongside the Aspire dashboard. Each frontend's
-README in [`samples/`](../) documents the underlying `npm run dev` / build commands
-if you want to run them in isolation.
+Starts all six dev servers and the Aspire dashboard.
 
-## Deploy to Netlify
+## Deploy
 
 ```sh
+# All six
 aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+
+# Just one
+aspire do netlify-deploy-react --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
 
-The pipeline builds each site, runs the Netlify CLI's `deploy` command for it, and
-records state under `~/.aspire/deployments/<sha>/<environment>.json`.
+The six builds run in parallel, then each site is uploaded. The end-of-run
+summary lists every live URL.
 
-## Auth precedence
+Auth: the `netlify-token` parameter wins, then `NETLIFY_AUTH_TOKEN`, then an
+existing `ntl login`. If both the parameter and the env var are set to
+different values, you get a warning and the parameter is used.
 
-Each `PublishAsNetlifySite(...)` call accepts an explicit `authToken` parameter. The
-pipeline resolves the auth token in this order (highest first):
-
-1. `authToken` parameter passed to `PublishAsNetlifySite`.
-2. `NETLIFY_AUTH_TOKEN` environment variable.
-3. Interactive `ntl login`.
-
-> If you have both an `authToken` parameter **and** `NETLIFY_AUTH_TOKEN` set, the
-> parameter wins and the pipeline emits an INFO/WARN log naming the deployment so
-> the override is visible at runtime.
+The [`aspire-deploy.yml`](../../.github/workflows/aspire-deploy.yml) workflow
+deploys this AppHost from GitHub Actions.

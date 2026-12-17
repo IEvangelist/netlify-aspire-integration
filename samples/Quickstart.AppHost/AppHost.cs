@@ -1,8 +1,7 @@
 // Copyright (c) David Pine. All rights reserved.
 // Licensed under the MIT License.
 
-// 30-second quickstart: deploy a single Astro site to Netlify using the
-// directory-only convenience overload of PublishAsNetlifySite.
+// 30-second quickstart: deploy a single Astro site to Netlify.
 //
 // Run with:
 //     aspire run --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
@@ -16,13 +15,10 @@ var builder = DistributedApplication.CreateBuilder(args);
 var authToken = builder.AddParameterFromConfiguration(
     "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
 
-builder.Pipeline.AddNetlifyDeployPipeline();
-
+// On `aspire deploy`, this installs dependencies, runs the app's `build` script,
+// and uploads the build output (`dist`) to Netlify.
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
-    // Build the site before deploying so the `dist` folder exists.
-    // The deploy pipeline's "Run npm commands" step runs this during `aspire deploy`.
-    .WithNpmRunCommand("build")
-    .PublishAsNetlifySite("dist", authToken);
+    .PublishAsNetlifySite(authToken: authToken);
 
 builder.Build().Run();

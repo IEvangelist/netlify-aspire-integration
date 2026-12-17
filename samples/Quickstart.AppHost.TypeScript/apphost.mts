@@ -25,14 +25,10 @@ const authToken = await builder.addParameterFromConfiguration(
   { secret: true },
 );
 
-await builder.pipeline().addNetlifyDeployPipeline();
-
 const astro = await builder.addJavaScriptApp("astro", "../astro");
 await astro
   .withHttpEndpoint({ targetPort: 4321, env: "PORT" })
-  // Build the site before deploying so the `dist` folder exists.
-  // The deploy pipeline's "Run npm commands" step runs this during `aspire deploy`.
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
+  // On `aspire deploy`: install deps, run the `build` script, upload `dist` to Netlify.
+  .publishAsNetlifySite({ authToken });
 
 await builder.build().run();

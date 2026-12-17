@@ -3,53 +3,23 @@
 
 namespace Aspire.Hosting;
 
+/// <summary>
+/// Pipeline extensions for the Netlify hosting integration.
+/// </summary>
 public static class NetlifyDistributedApplicationPipelineExtensions
 {
     /// <summary>
-    /// Adds the Netlify deployment pipeline to the distributed application pipeline.
-    /// Pairs with <see cref="JavaScriptHostingExtensions.PublishAsNetlifySite(IResourceBuilder{JavaScript.JavaScriptAppResource}, NetlifyDeployOptions, IResourceBuilder{ApplicationModel.ParameterResource})"/>
-    /// to deploy JavaScript apps to Netlify.
+    /// No longer required. Netlify deployment steps are now registered automatically by
+    /// <see cref="JavaScriptHostingExtensions.PublishAsNetlifySite(IResourceBuilder{JavaScript.JavaScriptAppResource}, NetlifyDeployOptions?, IResourceBuilder{ApplicationModel.ParameterResource}?)"/>.
     /// </summary>
     /// <param name="pipeline">The distributed application pipeline.</param>
-    /// <returns>The updated distributed application pipeline.</returns>
+    /// <returns>The unchanged distributed application pipeline.</returns>
+    [Obsolete("Netlify deployment steps are registered automatically by PublishAsNetlifySite. Remove this call.")]
     [AspireExport(MethodName = "addNetlifyDeployPipeline")]
     public static IDistributedApplicationPipeline AddNetlifyDeployPipeline(
         this IDistributedApplicationPipeline pipeline)
     {
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.CheckNetlifyCli,
-            action: NetlifyDeploymentPipelineSteps.CheckForNetlifyCliAsync,
-            requiredBy: WellKnownPipelineSteps.Deploy);
-
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.InstallNetlifyCli,
-            action: NetlifyDeploymentPipelineSteps.InstallNetlifyCliAsync,
-            dependsOn: NetlifyDeployStepNames.CheckNetlifyCli,
-            requiredBy: WellKnownPipelineSteps.Deploy);
-
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.AuthenticateNetlifyCli,
-            action: NetlifyDeploymentPipelineSteps.AuthenticateWithNetlifyAsync,
-            dependsOn: NetlifyDeployStepNames.InstallNetlifyCli,
-            requiredBy: WellKnownPipelineSteps.Deploy);
-
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.RunNpmCommands,
-            action: NetlifyDeploymentPipelineSteps.RunNpmCommandsAsync,
-            dependsOn: NetlifyDeployStepNames.AuthenticateNetlifyCli,
-            requiredBy: WellKnownPipelineSteps.Deploy);
-
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.ResolveNetlifySiteId,
-            action: NetlifyDeploymentPipelineSteps.ResolveNetlifySiteIdAsync,
-            dependsOn: NetlifyDeployStepNames.RunNpmCommands,
-            requiredBy: WellKnownPipelineSteps.Deploy);
-
-        pipeline.AddStep(
-            name: NetlifyDeployStepNames.DeployToNetlify,
-            action: NetlifyDeploymentPipelineSteps.DeployToNetlifyAsync,
-            dependsOn: NetlifyDeployStepNames.ResolveNetlifySiteId,
-            requiredBy: WellKnownPipelineSteps.Deploy);
+        ArgumentNullException.ThrowIfNull(pipeline);
 
         return pipeline;
     }

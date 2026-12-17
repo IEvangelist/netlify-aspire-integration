@@ -5,27 +5,15 @@ namespace Aspire.Hosting;
 
 internal static class NetlifyDeployStepNames
 {
-    public const string CheckNetlifyCli = "netlify-check-cli";
+    /// <summary>Shared step that ensures the Netlify CLI is installed and runnable.</summary>
+    public const string Cli = "netlify-cli";
 
-    public const string InstallNetlifyCli = "netlify-install-cli";
+    /// <summary>Shared step that resolves auth tokens (or runs <c>ntl login</c> once).</summary>
+    public const string Auth = "netlify-auth";
 
-    public const string AuthenticateNetlifyCli = "netlify-authenticate-cli";
+    /// <summary>Per-site step that installs dependencies and builds the site.</summary>
+    public static string Build(string appName) => $"netlify-build-{appName}";
 
-    public const string RunNpmCommands = "netlify-run-npm-commands";
-
-    public const string ResolveNetlifySiteId = "netlify-resolve-site-id";
-
-    public const string DeployToNetlify = "netlify-deploy";
-
-    public static string GetFriendlyName(string stepName) => stepName switch
-    {
-        CheckNetlifyCli => "🔍 Check for Netlify CLI",
-        InstallNetlifyCli => "📦 Install Netlify CLI",
-        AuthenticateNetlifyCli => "🔐 Authenticate with Netlify",
-        RunNpmCommands => "📦 Run npm commands",
-        ResolveNetlifySiteId => "✅ Resolve Netlify Site ID",
-        DeployToNetlify => "🚀 Deploy to Netlify",
-
-        _ => stepName
-    };
+    /// <summary>Per-site step that resolves the site ID and deploys the build output.</summary>
+    public static string Deploy(string appName) => $"netlify-deploy-{appName}";
 }

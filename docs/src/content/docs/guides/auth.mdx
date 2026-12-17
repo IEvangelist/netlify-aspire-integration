@@ -1,0 +1,117 @@
+---
+title: Authentication
+description: How the integration finds a Netlify auth token at deploy time.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The shared `netlify-auth` step resolves a token for every site before anything
+is uploaded. Locally you usually don't have to do anything: if you've run
+`ntl login` before, that session is reused.
+
+## Precedence
+
+For each site, the first non-empty value wins:
+
+1. The `authToken` parameter passed to `PublishAsNetlifySite(...)`
+2. The `NETLIFY_AUTH_TOKEN` environment variable
+3. `NetlifyDeployOptions.Auth`
+
+If both the parameter and `NETLIFY_AUTH_TOKEN` are set to different values, you
+get a warning naming the site, and the parameter is used.
+
+If any site ends up without a token:
+
+- an existing Netlify CLI login (`ntl status` succeeds) is reused, or
+- `ntl login` runs once and opens your browser, or
+- in CI, the step fails with
+  `No Netlify auth token for <app>. Set NETLIFY_AUTH_TOKEN or pass authToken to PublishAsNetlifySite.`
+
+## Use a parameter and user secrets
+
+A parameter keeps the token out of source and shows up in the Aspire dashboard
+as a secret.
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+```csharp
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite(authToken: authToken);
+```
+
+Use the named `authToken:` argument when you aren't passing
+`NetlifyDeployOptions`. With options, it's the second argument:
+`.PublishAsNetlifySite(new NetlifyDeployOptions { Prod = true }, authToken)`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```ts
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite({ authToken });
+```
+
+With options, `authToken` sits next to `deployOptions`:
+`.publishAsNetlifySite({ deployOptions: { prod: true }, authToken })`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go
+authToken := builder.AddParameterFromConfiguration(
+	"netlify-token", "NETLIFY_AUTH_TOKEN",
+	aspire.AddParameterFromConfigurationSecret(true))
+
+builder.AddViteApp("web", "../web").
+	PublishAsNetlifySite(aspire.PublishAsNetlifySiteAuthToken(authToken))
+```
+
+With options, pass both option values in any order:
+`PublishAsNetlifySite(aspire.PublishAsNetlifySiteDeployOptions(opts), aspire.PublishAsNetlifySiteAuthToken(authToken))`.
+
+  </TabItem>
+</Tabs>
+
+The parameter reads the `NETLIFY_AUTH_TOKEN` configuration key, so an
+environment variable with that name fills it too.
+
+Store the value with [`aspire secret`](https://aspire.dev/reference/cli/commands/aspire-secret/)
+from the AppHost folder (or pass `--apphost <path>`). It works the same for all
+three AppHost languages:
+
+```sh
+aspire secret set NETLIFY_AUTH_TOKEN "<your-token>"
+aspire secret list
+aspire secret delete NETLIFY_AUTH_TOKEN
+```
+
+## Use an environment variable
+
+For CI, setting `NETLIFY_AUTH_TOKEN` is the simplest option and needs no AppHost
+changes:
+
+```yaml
+- name: Aspire deploy
+  env:
+    NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+  run: aspire deploy
+```
+
+## Getting a token
+
+Create a personal access token at
+[app.netlify.com/user/applications](https://app.netlify.com/user/applications#personal-access-tokens).
+Don't commit it. Tokens and site IDs are redacted in pipeline output, but that
+only helps if the token never lands in source control in the first place.
+
+## See also
+
+- [Configuration](/netlify-aspire-integration/guides/configuration/#auth-token-resolution)
+- [CI/CD](/netlify-aspire-integration/guides/ci-cd/)

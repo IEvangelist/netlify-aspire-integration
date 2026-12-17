@@ -6,63 +6,150 @@ description: Wire up a Vite + Svelte SPA for Netlify deploys via Aspire.Hosting.
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The Svelte sample under [`samples/svelte`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/svelte)
-is a Vite + Svelte + TypeScript SPA. `npm run build` writes a static bundle to
-`dist/`.
+is a Vite + Svelte + TypeScript SPA. `npm run build` writes to `dist/`, the default,
+so there's nothing to configure beyond the site ID.
 
 ## AppHost wiring
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
 builder.AddJavaScriptApp("svelte", "../svelte")
     .WithHttpEndpoint(targetPort: 5175, env: "PORT")
-    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
-        deployOptions: new NetlifyDeployOptions
+        new NetlifyDeployOptions
         {
-            Dir = "dist",
-            NoBuild = true,
-            Site = "<your-site-id>"
+            Site = "<your-site-id>",
         },
-        authToken: authToken);
+        authToken);
+
+builder.Build().Run();
 ```
 
   </TabItem>
   <TabItem label="TypeScript">
 
-```ts
-builder
-  .addJavaScriptApp("svelte", "../svelte")
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("svelte", "../svelte")
   .withHttpEndpoint({ targetPort: 5175, env: "PORT" })
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite(
-    {
-      dir: "dist",
-      noBuild: true,
+  .publishAsNetlifySite({
+    deployOptions: {
       site: "<your-site-id>",
     },
-    { authToken },
-  );
+    authToken,
+  });
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	authToken := builder.AddParameterFromConfiguration(
+		"netlify-token", "NETLIFY_AUTH_TOKEN",
+		aspire.AddParameterFromConfigurationSecret(true))
+
+	builder.AddJavaScriptApp("svelte", "../svelte").
+		WithHttpEndpoint(aspire.HttpEndpointTargetPort(5175), aspire.HttpEndpointEnv("PORT")).
+		PublishAsNetlifySite(
+			aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+				Site: aspire.StringPtr("<your-site-id>"),
+			}),
+			aspire.PublishAsNetlifySiteAuthToken(authToken))
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
 ```
 
   </TabItem>
 </Tabs>
 
-If you migrate to SvelteKit you'll want
-[`@sveltejs/adapter-static`](https://kit.svelte.dev/docs/adapter-static) for the
-same flat-directory deploy story; switch `Dir` to `build` to match the adapter's
-output.
+Each tab is a complete AppHost. Package setup for each language is in
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
 
-## Build & deploy locally
+On `aspire deploy` the pipeline runs `npm ci` and `npm run build` for you, then
+uploads `dist`. `Site` and `authToken` are optional; leave them out locally and
+you'll be prompted for the site and logged in through the Netlify CLI.
+
+Moving to SvelteKit? Use
+[`@sveltejs/adapter-static`](https://svelte.dev/docs/kit/adapter-static) and set
+`Dir = "build"` to match its output.
+
+## Deploy it
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+The repo's C# sample wires up all six frameworks. From the repo root:
 
 ```sh
-cd samples/svelte
-npm ci
-npm run build
-cd ../..
 aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
+
+That deploys every site. To ship just this one:
+
+```sh
+aspire do netlify-deploy-svelte --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+```
+
+In your own AppHost, run the same commands from its folder without `--apphost`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+From the folder with `apphost.mts`:
+
+```sh
+aspire deploy                     # every site in the AppHost
+aspire do netlify-deploy-svelte   # just this one
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+From the folder with `apphost.go`:
+
+```sh
+aspire deploy                     # every site in the AppHost
+aspire do netlify-deploy-svelte   # just this one
+```
+
+  </TabItem>
+</Tabs>
 
 ## See also
 

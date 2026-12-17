@@ -11,7 +11,6 @@ global using Aspire.Hosting.Pipelines;
 global using Aspire.Hosting.Publishing;
 global using CliWrap;
 global using CliWrap.Buffered;
-global using Json.More;
 global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;

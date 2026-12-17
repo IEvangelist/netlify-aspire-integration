@@ -17,6 +17,8 @@ public class NetlifyDeploymentResource(
     NetlifyDeployOptions deployOptions,
     IResourceBuilder<ParameterResource>? authToken = null) : IComputeEnvironmentResource
 {
+    private const string ContainerAppRoot = "/app/";
+
     /// <summary>
     /// Gets the name of the resource.
     /// </summary>
@@ -49,9 +51,11 @@ public class NetlifyDeploymentResource(
     public NetlifyDeployOptions Options { get; } = deployOptions;
 
     /// <summary>
-    /// Gets the directory containing the built static files to deploy.
+    /// Gets the directory containing the built static files to deploy, relative to <see cref="WorkingDirectory"/>.
+    /// Uses <see cref="NetlifyDeployOptions.Dir"/> when set; otherwise the JavaScript app's build output
+    /// directory (for example <c>dist</c>); otherwise <c>dist</c>.
     /// </summary>
-    public string BuildDirectory => Options.Dir ?? "dist";
+    public string BuildDirectory => Options.Dir ?? InferBuildDirectory() ?? "dist";
 
     /// <summary>
     /// Gets the optional site name for the Netlify site.
@@ -69,4 +73,26 @@ public class NetlifyDeploymentResource(
     /// </summary>
     [AspireExportIgnore]
     public IResourceBuilder<ParameterResource>? AuthToken { get; } = authToken;
+
+    /// <summary>
+    /// The auth token resolved by the <c>netlify-auth</c> pipeline step, if any.
+    /// </summary>
+    internal string? ResolvedAuthToken { get; set; }
+
+    private string? InferBuildDirectory()
+    {
+        // Aspire.Hosting.JavaScript records the build output as a container path, e.g. "/app/dist".
+        var sourcePath = JavaScriptAppResource.Annotations
+            .OfType<ContainerFilesSourceAnnotation>()
+            .LastOrDefault()?.SourcePath;
+
+        if (sourcePath is null || !sourcePath.StartsWith(ContainerAppRoot, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var relative = sourcePath[ContainerAppRoot.Length..].Trim('/');
+
+        return relative.Length > 0 ? relative : null;
+    }
 }

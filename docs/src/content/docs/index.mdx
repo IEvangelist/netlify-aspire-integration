@@ -1,9 +1,8 @@
 ---
 title: Aspire.Hosting.Netlify
 description: >-
-  Deploy any JavaScript frontend to Netlify with three lines of C#. An Aspire
-  integration with first-class deploy pipeline support and multi-language
-  (TypeScript) AppHost compatibility.
+  Deploy any JavaScript frontend to Netlify with one line in your Aspire
+  AppHost. Works with C#, TypeScript, and Go AppHosts.
 template: splash
 prev: false
 next: false
@@ -11,7 +10,7 @@ lastUpdated: false
 editUrl: false
 hero:
   title: Ship JavaScript to Netlify, the Aspire way.
-  tagline: A first-party-feeling Aspire integration. One command — aspire deploy — for Angular, Astro, Next.js, React, Svelte, and Vue. Works from C# or TypeScript AppHosts.
+  tagline: A first-party-feeling Aspire integration. One command — aspire deploy — for Angular, Astro, Next.js, React, Svelte, and Vue. Works from C#, TypeScript, and Go AppHosts.
   actions:
     - text: Quickstart
       link: /netlify-aspire-integration/guides/quickstart/
@@ -39,11 +38,14 @@ import FlowSteps from '../../components/FlowSteps.astro';
 
 ```sh frame="none"
 $ aspire deploy
-   info: ◆  netlify-deploy(astro): resolving auth token…
-   info: ◆  netlify-deploy(astro): resolving site id…
-   info: ◆  netlify-deploy(astro): netlify deploy --prod --dir dist
-   info: ✓  Deployed to https://your-app.netlify.app
-   info: ✓  pipeline: 1 site, 0 errors, 4.2s
+  (netlify-cli)          ✓ netlify-cli/24.0.0
+  (netlify-auth)         ✓ Using NETLIFY_AUTH_TOKEN
+  (netlify-build-web)    → npm ci
+  (netlify-build-web)    → npm run build
+  (netlify-build-web)    ✓ Done (4.0s)
+  (netlify-deploy-web)   ✓ Site 0000…0001 (saved state)
+  (netlify-deploy-web)   → Uploading 'dist' (preview)
+  (netlify-deploy-web)   ✓ Live at https://your-app.netlify.app
 ```
 
 </TerminalBlock>
@@ -52,23 +54,23 @@ $ aspire deploy
   { value: "1", label: "command to deploy", icon: "terminal" },
   { value: "0", label: "long-lived secrets", icon: "lock" },
   { value: "6", label: "frameworks ready", icon: "layers" },
-  { value: "2", label: "AppHost languages", icon: "code" }
+  { value: "3", label: "AppHost languages", icon: "code" }
 ]} />
 
 <FrameworkRow />
 
-## Three-line setup
+## One-line setup
 
-<Tabs syncKey="lang">
+Add `PublishAsNetlifySite()` to any JavaScript app. On `aspire deploy` it installs
+dependencies, runs the app's build script, and uploads the build output.
+
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 ```csharp
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.Pipeline.AddNetlifyDeployPipeline();
-
-builder.AddJavaScriptApp("astro", "../astro")
-    .WithNpmRunCommand("build")
-    .PublishAsNetlifySite("dist");
+builder.AddViteApp("web", "../web")
+    .PublishAsNetlifySite();
 
 builder.Build().Run();
 ```
@@ -79,14 +81,29 @@ import { createBuilder } from "./.aspire/modules/aspire.mjs";
 
 const builder = await createBuilder();
 
-await builder.pipeline().addNetlifyDeployPipeline();
-
-const astro = await builder.addJavaScriptApp("astro", "../astro");
-await astro
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite({ dir: "dist", noBuild: true });
+await builder.addViteApp("web", "../web")
+  .publishAsNetlifySite();
 
 await builder.build().run();
+```
+  </TabItem>
+  <TabItem label="Go">
+```go
+builder, err := aspire.CreateBuilder()
+if err != nil {
+	log.Fatal(aspire.FormatError(err))
+}
+
+builder.AddViteApp("web", "../web").
+	PublishAsNetlifySite()
+
+app, err := builder.Build()
+if err != nil {
+	log.Fatal(aspire.FormatError(err))
+}
+if err := app.Run(); err != nil {
+	log.Fatal(aspire.FormatError(err))
+}
 ```
   </TabItem>
 </Tabs>
@@ -103,19 +120,19 @@ await builder.build().run();
     tint="coral"
     title="Pipeline-aware"
     href="/netlify-aspire-integration/guides/pipeline/"
-    desc="Hooks into Aspire's deploy pipeline so aspire deploy is the only command — no shell scripts, no bespoke Actions." />
+    desc="Each site gets its own build and deploy steps in Aspire's pipeline, so aspire deploy is the only command you need." />
   <IconCard
     icon="layers"
     tint="bay"
     title="Multi-language AppHost"
     href="/netlify-aspire-integration/guides/multi-language/"
-    desc="Annotated with the Aspire Type System so a TypeScript AppHost gets fully-typed publishAsNetlifySite(...) exports." />
+    desc="Annotated with the Aspire Type System, so TypeScript and Go AppHosts get a typed publishAsNetlifySite(...) for free." />
   <IconCard
     icon="shield"
     tint="plum"
     title="Secret-safe auth"
     href="/netlify-aspire-integration/guides/auth/"
-    desc="Token resolves via parameter → env → ntl login. Site IDs and tokens are redacted from logs." />
+    desc="Token resolves via parameter → NETLIFY_AUTH_TOKEN → existing login. Site IDs and tokens are redacted from logs." />
   <IconCard
     icon="puzzle"
     tint="gold"
@@ -144,7 +161,7 @@ await builder.build().run();
     tint="coral"
     title="Quickstart"
     href="/netlify-aspire-integration/guides/quickstart/"
-    desc="Drop the integration into a fresh AppHost — C# or TypeScript." />
+    desc="Drop the integration into a fresh AppHost: C#, TypeScript, or Go." />
   <IconCard
     icon="settings"
     tint="bay"
@@ -162,7 +179,7 @@ await builder.build().run();
     tint="aurora"
     title="Deploy pipeline"
     href="/netlify-aspire-integration/guides/pipeline/"
-    desc="What AddNetlifyDeployPipeline actually does, step by step." />
+    desc="The step graph, per-site deploys, and hooking in your own steps." />
   <IconCard
     icon="layers"
     tint="plum"
@@ -192,12 +209,45 @@ await builder.build().run();
 
 ## Install
 
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
 <TerminalBlock path="~/your-apphost">
 
 ```sh frame="none"
-$ aspire add IEvangelist.Aspire.Hosting.Netlify
+$ aspire add javascript
+$ dotnet add package IEvangelist.Aspire.Hosting.Netlify
 ```
 
 </TerminalBlock>
 
-<p class="install-note">Use this exact package id — the <code>Aspire.*</code> prefix is reserved on NuGet.org. <a href="/netlify-aspire-integration/guides/install/">Full install guide →</a></p>
+Single-file `apphost.cs`? Add `#:package IEvangelist.Aspire.Hosting.Netlify@<version>` instead.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+```json title="aspire.config.json"
+"packages": {
+  "Aspire.Hosting.JavaScript": "17.0.2",
+  "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+}
+```
+
+Then run `aspire restore` to regenerate `.aspire/modules/`.
+
+  </TabItem>
+  <TabItem label="Go">
+
+```json title="aspire.config.json"
+"packages": {
+  "Aspire.Hosting.JavaScript": "17.0.2",
+  "IEvangelist.Aspire.Hosting.Netlify": "<version>"
+}
+```
+
+Then run `aspire restore` to regenerate `.aspire/modules/`.
+
+  </TabItem>
+</Tabs>
+
+<p class="install-note">Use this exact package id — the <code>Aspire.*</code> prefix is reserved on NuGet.org, and <code>aspire add</code> can't find it yet. <a href="/netlify-aspire-integration/guides/install/">Full install guide →</a></p>

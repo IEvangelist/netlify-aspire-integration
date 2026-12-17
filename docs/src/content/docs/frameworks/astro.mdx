@@ -6,53 +6,151 @@ description: Wire up an Astro static site for Netlify deploys via Aspire.Hosting
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The Astro sample under [`samples/astro`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/astro)
-uses Astro's static site generator. `npm run build` writes prerendered assets to
-`dist/`, which the integration deploys directly.
+is a static Astro site. `npm run build` writes it to `dist/`, which is the default,
+so there's nothing to configure beyond the site ID.
 
 ## AppHost wiring
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
 builder.AddJavaScriptApp("astro", "../astro")
     .WithHttpEndpoint(targetPort: 4321, env: "PORT")
-    .WithNpmRunCommand("build")
-    .PublishAsNetlifySite("dist", authToken);
+    .PublishAsNetlifySite(
+        new NetlifyDeployOptions
+        {
+            Site = "<your-site-id>",
+        },
+        authToken);
+
+builder.Build().Run();
 ```
 
   </TabItem>
   <TabItem label="TypeScript">
 
-```ts
-builder
-  .addJavaScriptApp("astro", "../astro")
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("astro", "../astro")
   .withHttpEndpoint({ targetPort: 4321, env: "PORT" })
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite({ dir: "dist", noBuild: true }, { authToken });
+  .publishAsNetlifySite({
+    deployOptions: {
+      site: "<your-site-id>",
+    },
+    authToken,
+  });
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	authToken := builder.AddParameterFromConfiguration(
+		"netlify-token", "NETLIFY_AUTH_TOKEN",
+		aspire.AddParameterFromConfigurationSecret(true))
+
+	builder.AddJavaScriptApp("astro", "../astro").
+		WithHttpEndpoint(aspire.HttpEndpointTargetPort(4321), aspire.HttpEndpointEnv("PORT")).
+		PublishAsNetlifySite(
+			aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+				Site: aspire.StringPtr("<your-site-id>"),
+			}),
+			aspire.PublishAsNetlifySiteAuthToken(authToken))
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
 ```
 
   </TabItem>
 </Tabs>
 
-Astro is the simplest fit for the directory-only `PublishAsNetlifySite("dist")`
-overload — its `dist/` folder is already a static site bundle ready to deploy.
+Each tab is a complete AppHost. Package setup for each language is in
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
+
+On `aspire deploy` the pipeline runs `npm ci` and `npm run build` for you, then
+uploads `dist`. `Site` and `authToken` are optional; leave them out locally and
+you'll be prompted for the site and logged in through the Netlify CLI.
 
 :::tip
-This very documentation site is built with Astro + Starlight and deployed to
-GitHub Pages. The exact same `PublishAsNetlifySite("dist")` pattern works to
-deploy it to Netlify instead.
+This docs site is Astro + Starlight too. The same one-liner would deploy it
+to Netlify.
 :::
 
-## Build & deploy locally
+## Deploy it
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+The repo's C# sample wires up all six frameworks. From the repo root:
 
 ```sh
-cd samples/astro
-npm ci
-npm run build
-cd ../..
-aspire deploy --apphost samples/Quickstart.AppHost/Quickstart.AppHost.csproj
+aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
+
+That deploys every site. To ship just this one:
+
+```sh
+aspire do netlify-deploy-astro --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+```
+
+In your own AppHost, run the same commands from its folder without `--apphost`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+From the folder with `apphost.mts`:
+
+```sh
+aspire deploy                    # every site in the AppHost
+aspire do netlify-deploy-astro   # just this one
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+From the folder with `apphost.go`:
+
+```sh
+aspire deploy                    # every site in the AppHost
+aspire do netlify-deploy-astro   # just this one
+```
+
+  </TabItem>
+</Tabs>
 
 ## See also
 

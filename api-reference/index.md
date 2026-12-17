@@ -10,9 +10,9 @@ project's XML doc comments.
 
 | Type | Kind | Description |
 | --- | --- | --- |
-| [`JavaScriptHostingExtensions`](xref:Aspire.Hosting.JavaScriptHostingExtensions) | Static class | `PublishAsNetlifySite`, `WithNpmCommand`, `WithNpmRunCommand` extension methods on `IResourceBuilder<JavaScriptAppResource>`. |
-| [`NetlifyDistributedApplicationPipelineExtensions`](xref:Aspire.Hosting.NetlifyDistributedApplicationPipelineExtensions) | Static class | `AddNetlifyDeployPipeline()` extension that registers the multi-step deploy pipeline. |
-| [`NetlifyDeployOptions`](xref:Aspire.Hosting.NetlifyDeployOptions) | Class | All options for a single Netlify deploy: `Dir`, `Site`, `Message`, `Production`, `NoBuild`, etc. |
+| [`JavaScriptHostingExtensions`](xref:Aspire.Hosting.JavaScriptHostingExtensions) | Static class | `PublishAsNetlifySite` (registers the Netlify pipeline steps), plus `WithNpmCommand` / `WithNpmRunCommand` for extra commands before the build. |
+| [`NetlifyDistributedApplicationPipelineExtensions`](xref:Aspire.Hosting.NetlifyDistributedApplicationPipelineExtensions) | Static class | Obsolete `AddNetlifyDeployPipeline()`. It does nothing; `PublishAsNetlifySite` registers the steps. |
+| [`NetlifyDeployOptions`](xref:Aspire.Hosting.NetlifyDeployOptions) | Class | Optional settings for a deploy: `Site`, `Dir`, `Prod`, `CreateSite`, `NoBuild`, `Message`, and more. |
 | [`NetlifyDeploymentResource`](xref:Aspire.Hosting.ApplicationModel.NetlifyDeploymentResource) | Class | The Aspire resource that represents a Netlify deploy in the application model. |
 | [`NetlifyDeploymentAnnotation`](xref:Aspire.Hosting.NetlifyDeploymentAnnotation) | Class | Annotation linking a `JavaScriptAppResource` to its `NetlifyDeploymentResource`. |
 | [`NpmCommandResource`](xref:Aspire.Hosting.ApplicationModel.NpmCommandResource) | Class | Resource that wraps an `npm`/`npm run` invocation associated with a JavaScript app. |
@@ -23,41 +23,39 @@ project's XML doc comments.
 ## Most-used methods
 
 ```csharp
-// One-line directory deploy.
-builder.AddJavaScriptApp("astro", "../astro")
-       .PublishAsNetlifySite("dist");
+// Build with the app's build script and deploy its output. Nothing else needed.
+builder.AddViteApp("web", "../web")
+       .PublishAsNetlifySite();
 
-// Full options form.
-builder.AddJavaScriptApp("react", "../react")
-       .WithHttpEndpoint(targetPort: 5173, env: "PORT")
+// With options and an auth token parameter.
+builder.AddJavaScriptApp("angular", "../angular", "start")
        .PublishAsNetlifySite(
-           deployOptions: new NetlifyDeployOptions
+           new NetlifyDeployOptions
            {
-               Dir = "dist",
+               Dir = "dist/angular/browser",
                Site = "<site-id>",
-               Production = true,
+               Prod = true,
            },
-           authToken: authToken);
+           authToken);
 
-// Wire the deploy pipeline.
-builder.Pipeline.AddNetlifyDeployPipeline();
+// Shorthand when you only need to set the output folder.
+builder.AddJavaScriptApp("next", "../next")
+       .PublishAsNetlifySite("out");
 ```
 
-## TypeScript bindings
+## TypeScript and Go bindings
 
-This integration is annotated with `[AspireExport]` / `[AspireDto]`, so
-TypeScript AppHosts get matching bindings under `.aspire/modules/aspire.mjs`:
+The `[AspireExport]` / `[AspireDto]` attributes generate matching bindings
+under `.aspire/modules/` for TypeScript and Go AppHosts:
 
-| C# member | TypeScript binding |
-| --- | --- |
-| `PublishAsNetlifySite(NetlifyDeployOptions, ...)` | `publishAsNetlifySite({ dir, noBuild: true }, { authToken })` |
-| `PublishAsNetlifySite(string dir, ...)` | C# only convenience overload |
-| `AddNetlifyDeployPipeline()` | `pipeline().addNetlifyDeployPipeline()` |
-| `WithNpmCommand(...)` | `withNpmCommand(...)` |
-| `WithNpmRunCommand(...)` | `withNpmRunCommand(...)` |
+| C# | TypeScript | Go |
+| --- | --- | --- |
+| `PublishAsNetlifySite(deployOptions?, authToken?)` | `publishAsNetlifySite({ deployOptions?, authToken? })` | `PublishAsNetlifySite(aspire.PublishAsNetlifySiteDeployOptions(...), aspire.PublishAsNetlifySiteAuthToken(...))` |
+| `PublishAsNetlifySite(string dir, ...)` | C# only | C# only |
+| `WithNpmCommand(...)` | `withNpmCommand(...)` | `WithNpmCommand(...)` |
+| `WithNpmRunCommand(...)` | `withNpmRunCommand(...)` | `WithNpmRunCommand(...)` |
 
-See the <a href="../guides/multi-language/">Multi-language guide</a> for the full story.
-
+See the <a href="../guides/multi-language/">Multi-language guide</a> for details.
 ## Browse the namespace
 
 Use the navigation on the left to browse every type, member, and overload, or

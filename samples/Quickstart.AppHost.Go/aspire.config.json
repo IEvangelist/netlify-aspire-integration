@@ -1,0 +1,10 @@
+{
+  "appHost": {
+    "path": "apphost.go",
+    "language": "go"
+  },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.2",
+    "IEvangelist.Aspire.Hosting.Netlify": "../../src/IEvangelist.Aspire.Hosting.Netlify/IEvangelist.Aspire.Hosting.Netlify.csproj"
+  }
+}

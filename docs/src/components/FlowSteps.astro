@@ -1,6 +1,6 @@
 ---
 // FlowSteps.astro — 3-step "how it works" stack for the splash page.
-// Renders Compose → Publish → Deploy as a vertical sequence with an icon
+// Renders Compose → Build → Deploy as a vertical sequence with an icon
 // per step and a downward chevron between cards so the order is unambiguous.
 //
 // The chevrons + ordered list semantics carry the sequence — we deliberately
@@ -24,19 +24,19 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: "Compose",
-    desc: "Wire your AppHost in C# or TypeScript. AddNetlifyDeployPipeline + PublishAsNetlifySite.",
+    desc: "Add PublishAsNetlifySite() to a JavaScript app in your C#, TypeScript, or Go AppHost.",
     icon: "layers",
     tint: "coral",
   },
   {
-    title: "Publish",
-    desc: "aspire publish runs Aspire's pipeline; the integration emits a typed Netlify deploy step.",
+    title: "Build",
+    desc: "aspire deploy installs dependencies and runs the build script with the app's own package manager.",
     icon: "package",
     tint: "bay",
   },
   {
     title: "Deploy",
-    desc: "aspire deploy resolves auth, runs netlify deploy --prod, streams logs into Aspire.",
+    desc: "Resolves auth and the site ID, uploads the build output with the Netlify CLI, and prints the live URL.",
     icon: "rocket",
     tint: "plum",
   },

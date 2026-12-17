@@ -6,62 +6,149 @@ description: Wire up a Vite + React SPA for Netlify deploys via Aspire.Hosting.N
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 The React sample under [`samples/react`](https://github.com/IEvangelist/netlify-aspire-integration/tree/main/samples/react)
-is a Vite + React + TypeScript SPA. `npm run build` writes a static bundle to
-`dist/`.
+is a Vite + React + TypeScript SPA. `npm run build` writes to `dist/`, the default,
+so there's nothing to configure beyond the site ID.
 
 ## AppHost wiring
 
-<Tabs syncKey="lang">
+<Tabs syncKey="apphost-lang">
   <TabItem label="C#">
 
 ```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var authToken = builder.AddParameterFromConfiguration(
+    "netlify-token", "NETLIFY_AUTH_TOKEN", secret: true);
+
 builder.AddJavaScriptApp("react", "../react")
     .WithHttpEndpoint(targetPort: 5173, env: "PORT")
-    .WithNpmRunCommand("build")
     .PublishAsNetlifySite(
-        deployOptions: new NetlifyDeployOptions
+        new NetlifyDeployOptions
         {
-            Dir = "dist",
-            NoBuild = true,
-            Site = "<your-site-id>"
+            Site = "<your-site-id>",
         },
-        authToken: authToken);
+        authToken);
+
+builder.Build().Run();
 ```
 
   </TabItem>
   <TabItem label="TypeScript">
 
-```ts
-builder
-  .addJavaScriptApp("react", "../react")
+```ts title="apphost.mts"
+import { createBuilder } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+const authToken = await builder.addParameterFromConfiguration(
+  "netlify-token", "NETLIFY_AUTH_TOKEN", { secret: true });
+
+await builder.addJavaScriptApp("react", "../react")
   .withHttpEndpoint({ targetPort: 5173, env: "PORT" })
-  .withNpmRunCommand("build")
-  .publishAsNetlifySite(
-    {
-      dir: "dist",
-      noBuild: true,
+  .publishAsNetlifySite({
+    deployOptions: {
       site: "<your-site-id>",
     },
-    { authToken },
-  );
+    authToken,
+  });
+
+await builder.build().run();
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+```go title="apphost.go"
+package main
+
+import (
+	"log"
+
+	"apphost/modules/aspire"
+)
+
+func main() {
+	builder, err := aspire.CreateBuilder()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+
+	authToken := builder.AddParameterFromConfiguration(
+		"netlify-token", "NETLIFY_AUTH_TOKEN",
+		aspire.AddParameterFromConfigurationSecret(true))
+
+	builder.AddJavaScriptApp("react", "../react").
+		WithHttpEndpoint(aspire.HttpEndpointTargetPort(5173), aspire.HttpEndpointEnv("PORT")).
+		PublishAsNetlifySite(
+			aspire.PublishAsNetlifySiteDeployOptions(&aspire.NetlifyDeployOptions{
+				Site: aspire.StringPtr("<your-site-id>"),
+			}),
+			aspire.PublishAsNetlifySiteAuthToken(authToken))
+
+	app, err := builder.Build()
+	if err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(aspire.FormatError(err))
+	}
+}
 ```
 
   </TabItem>
 </Tabs>
 
-For a single-page app you usually want a Netlify `_redirects` file containing
-`/*  /index.html  200` so client-side routing works on hard refreshes — drop it
-into `samples/react/public/`.
+Each tab is a complete AppHost. Package setup for each language is in
+[Install](/netlify-aspire-integration/guides/install/#add-the-package).
 
-## Build & deploy locally
+On `aspire deploy` the pipeline runs `npm ci` and `npm run build` for you, then
+uploads `dist`. `Site` and `authToken` are optional; leave them out locally and
+you'll be prompted for the site and logged in through the Netlify CLI.
+
+For client-side routing, add a `public/_redirects` file containing
+`/*  /index.html  200` so deep links survive a hard refresh.
+
+## Deploy it
+
+<Tabs syncKey="apphost-lang">
+  <TabItem label="C#">
+
+The repo's C# sample wires up all six frameworks. From the repo root:
 
 ```sh
-cd samples/react
-npm ci
-npm run build
-cd ../..
 aspire deploy --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
 ```
+
+That deploys every site. To ship just this one:
+
+```sh
+aspire do netlify-deploy-react --apphost samples/AllFrameworks.AppHost/AllFrameworks.AppHost.csproj
+```
+
+In your own AppHost, run the same commands from its folder without `--apphost`.
+
+  </TabItem>
+  <TabItem label="TypeScript">
+
+From the folder with `apphost.mts`:
+
+```sh
+aspire deploy                    # every site in the AppHost
+aspire do netlify-deploy-react   # just this one
+```
+
+  </TabItem>
+  <TabItem label="Go">
+
+From the folder with `apphost.go`:
+
+```sh
+aspire deploy                    # every site in the AppHost
+aspire do netlify-deploy-react   # just this one
+```
+
+  </TabItem>
+</Tabs>
 
 ## See also
 
